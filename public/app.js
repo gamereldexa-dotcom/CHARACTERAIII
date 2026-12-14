@@ -12,7 +12,7 @@
   const DEFAULT_SETTINGS = {
     geminiApiKey: '',
     geminiBackupApiKey: '',
-    geminiModel: 'gemini-2.5-flash',
+    geminiModel: 'gemini-3.5-flash-lite',
     geminiCustomModel: '',
     userNickname: '',
     theme: 'gothic', // 'gothic' | 'rose' | 'magic' | 'oled'
@@ -200,7 +200,13 @@
   function loadSettings() {
     try {
       const rawV5 = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-      if (rawV5) return { ...DEFAULT_SETTINGS, ...JSON.parse(rawV5) };
+      if (rawV5) {
+        const parsed = { ...DEFAULT_SETTINGS, ...JSON.parse(rawV5) };
+        if (/^gemini-(1\.|2\.0|2\.5)/i.test(parsed.geminiModel || '')) {
+          parsed.geminiModel = 'gemini-3.5-flash-lite';
+        }
+        return parsed;
+      }
       const rawOld = localStorage.getItem(STORAGE_KEYS.LEGACY_V4) || localStorage.getItem(STORAGE_KEYS.LEGACY_V3);
       if (rawOld) {
         const legacy = JSON.parse(rawOld);
@@ -210,6 +216,9 @@
           sansEnabled: legacy.voiceProvider !== 'none',
           sansStyle: legacy.sansStyle || 'auto',
         };
+        if (/^gemini-(1\.|2\.0|2\.5)/i.test(migrated.geminiModel || '')) {
+          migrated.geminiModel = 'gemini-3.5-flash-lite';
+        }
         localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(migrated));
         return migrated;
       }
@@ -376,7 +385,7 @@
     if (settings.geminiModel === 'custom' && settings.geminiCustomModel.trim()) {
       return settings.geminiCustomModel.trim();
     }
-    return settings.geminiModel === 'custom' ? 'gemini-2.5-flash' : settings.geminiModel;
+    return settings.geminiModel === 'custom' ? 'gemini-3.5-flash-lite' : settings.geminiModel;
   }
 
   function describeSpeed(ms) {
@@ -515,7 +524,7 @@
           backupApiKey: settings.geminiBackupApiKey,
           model: getActiveGeminiModel(),
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.4, maxOutputTokens: 220, responseMimeType: 'text/plain' },
+          generationConfig: { maxOutputTokens: 220, responseMimeType: 'text/plain' },
         }),
       });
       const data = await resp.json().catch(() => ({}));
@@ -1102,8 +1111,6 @@
           systemInstruction: buildDynamicSystemPrompt(),
           contents,
           generationConfig: {
-            temperature: 0.95,
-            topP: 0.95,
             responseMimeType: 'application/json',
           },
         }),
@@ -1819,7 +1826,8 @@
       customOpt.textContent = 'Personalizado...';
       geminiModelSelect.appendChild(customOpt);
 
-      const bestMatch = models.find((m) => m.id === 'gemini-2.5-flash')?.id
+      const bestMatch = models.find((m) => m.id === 'gemini-3.5-flash-lite')?.id
+        || models.find((m) => m.id === 'gemini-3.8-flash')?.id
         || models.find((m) => /flash/i.test(m.id))?.id
         || models[0].id;
       geminiModelSelect.value = bestMatch;

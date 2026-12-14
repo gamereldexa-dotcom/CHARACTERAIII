@@ -204,7 +204,14 @@ async function handleListModels(req, res) {
         id: (m.name || '').replace(/^models\//, ''),
         displayName: m.displayName || m.name,
       }))
-      .filter((m) => m.id && !m.id.includes('embedding') && !m.id.includes('aqa') && !m.id.includes('tts'));
+      .filter((m) =>
+        m.id
+        && !m.id.includes('embedding')
+        && !m.id.includes('aqa')
+        && !m.id.includes('tts')
+        && !m.id.includes('image')
+        && !/^gemini-(1\.|2\.0|2\.5)/i.test(m.id)
+      );
 
     return sendJson(res, 200, { models });
   } catch (err) {
@@ -215,20 +222,21 @@ async function handleListModels(req, res) {
 async function callGeminiWithKey(apiKey, safeModel, systemInstruction, contents, generationConfig) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(safeModel)}:generateContent`;
 
-  const baseGenConfig = {
-    temperature: 0.95,
-    topP: 0.95,
-    responseMimeType: 'application/json',
-    ...(generationConfig || {}),
-  };
+  // Modern Gemini 3.6+ / 3.8 / 4 models deprecate temperature/topP/topK and prefer thinkingLevel: "low"
+  const cleanGenConfig = { ...(generationConfig || {}) };
+  delete cleanGenConfig.temperature;
+  delete cleanGenConfig.topP;
+  delete cleanGenConfig.topK;
+  if (!cleanGenConfig.responseMimeType) {
+    cleanGenConfig.responseMimeType = 'application/json';
+  }
 
-  const shouldTryZeroThinking =
-    /gemini-2\.5-flash/i.test(safeModel) && !baseGenConfig.thinkingConfig;
+  const supportsThinkingLevel = /gemini-(3\.|4-)/i.test(safeModel) && !cleanGenConfig.thinkingConfig;
 
-  const buildPayload = (withZeroThinking) => {
-    const genConfig = withZeroThinking
-      ? { ...baseGenConfig, thinkingConfig: { thinkingBudget: 0 } }
-      : baseGenConfig;
+  const buildPayload = (useLowThinking) => {
+    const genConfig = useLowThinking
+      ? { ...cleanGenConfig, thinkingConfig: { thinkingLevel: 'low' } }
+      : cleanGenConfig;
 
     const payload = { contents: contents || [], generationConfig: genConfig };
     if (systemInstruction) {
@@ -237,7 +245,7 @@ async function callGeminiWithKey(apiKey, safeModel, systemInstruction, contents,
     return payload;
   };
 
-  const doFetch = async (withZeroThinking) => {
+  const doFetch = async (useLowThinking) => {
     const upstream = await fetchWithTimeout(
       url,
       {
@@ -246,7 +254,7 @@ async function callGeminiWithKey(apiKey, safeModel, systemInstruction, contents,
           'Content-Type': 'application/json',
           'x-goog-api-key': apiKey,
         },
-        body: JSON.stringify(buildPayload(withZeroThinking)),
+        body: JSON.stringify(buildPayload(useLowThinking)),
       },
       25000
     );
@@ -260,8 +268,8 @@ async function callGeminiWithKey(apiKey, safeModel, systemInstruction, contents,
     return { upstream, parsed };
   };
 
-  let result = await doFetch(shouldTryZeroThinking);
-  if (!result.upstream.ok && shouldTryZeroThinking && result.upstream.status === 400) {
+  let result = await doFetch(supportsThinkingLevel);
+  if (!result.upstream.ok && supportsThinkingLevel && result.upstream.status === 400) {
     result = await doFetch(false);
   }
   return result;
@@ -277,35 +285,45 @@ async function handleChatProxy(req, res) {
       return sendJson(res, 400, { error: 'Falta configurar una API Key de Google Gemini en Ajustes o en el servidor.' });
     }
 
-    const safeModel = (model || 'gemini-2.5-flash').trim().replace(/^models\//, '');
+    let safeModel = (model || 'gemini-3.5-flash-lite').trim().replace(/^models\//, '');
+    if (/^gemini-(1\.|2\.0|2\.5)/i.test(safeModel)) {
+      safeModel = 'gemini-3.5-flash-lite';
+    }
+
+    const candidateModels = [...new Set([safeModel, 'gemini-3.5-flash-lite', 'gemini-3.8-flash'])];
     let lastStatus = 500;
     let lastParsed = null;
 
-    // Automatic failover across primary + backup API keys!
-    for (let i = 0; i < keys.length; i++) {
-      const { upstream, parsed } = await callGeminiWithKey(
-        keys[i],
-        safeModel,
-        systemInstruction,
-        contents,
-        generationConfig
-      );
+    // Automatic failover across models and primary + backup API keys
+    for (const activeModel of candidateModels) {
+      let modelNotFound = false;
+      for (let i = 0; i < keys.length; i++) {
+        const { upstream, parsed } = await callGeminiWithKey(
+          keys[i],
+          activeModel,
+          systemInstruction,
+          contents,
+          generationConfig
+        );
 
-      if (upstream.ok) {
-        return sendJson(res, 200, { ...parsed, _keyIndexUsed: i + 1 });
+        if (upstream.ok) {
+          return sendJson(res, 200, { ...parsed, _keyIndexUsed: i + 1, _modelUsed: activeModel });
+        }
+
+        lastStatus = upstream.status;
+        lastParsed = parsed;
+
+        if (upstream.status === 404) {
+          modelNotFound = true;
+          break;
+        }
       }
-
-      lastStatus = upstream.status;
-      lastParsed = parsed;
-
-      // If model doesn't exist (404), switching API keys won't fix a wrong model name
-      if (upstream.status === 404) break;
-      // Otherwise (429 quota, 403/400 invalid key, 503 overloaded), try next key!
+      if (!modelNotFound) break;
     }
 
     let msg = lastParsed?.error?.message || `Error de Gemini (${lastStatus})`;
     if (lastStatus === 404) {
-      msg = `El modelo "${safeModel}" no existe. Abre Ajustes y selecciona "gemini-2.5-flash".`;
+      msg = `El modelo "${safeModel}" no está disponible. Abre Ajustes y usa "gemini-3.5-flash-lite" o "gemini-3.8-flash".`;
     } else if (lastStatus === 429) {
       msg = 'Se agotó el límite temporal (cuota) de las API Keys configuradas. Espera un momento o revisa la API de respaldo.';
     }
