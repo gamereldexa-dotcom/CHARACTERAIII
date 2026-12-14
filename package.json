@@ -1,0 +1,12 @@
+{
+  "name": "mequot-licorice-ai",
+  "version": "1.0.0",
+  "description": "Character AI chat for Mequot (Die of Death) & Licorice Cookie (CRK)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

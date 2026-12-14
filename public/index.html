@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0c0910" />
+  <title>Panel Privado</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- Pantalla de Login discreta (oculta todo hasta ingresar el código) -->
+  <div class="lock-screen" id="lockScreen">
+    <div class="lock-card">
+      <div class="lock-icon">🔒</div>
+      <h2>Panel Privado</h2>
+      <p>Ingresa tu código de acceso para continuar.</p>
+      <form id="loginForm" class="lock-form" autocomplete="off">
+        <input
+          type="password"
+          id="pinInput"
+          inputmode="numeric"
+          placeholder="••••••"
+          maxlength="12"
+          autofocus
+        />
+        <button type="submit" id="loginBtn">Entrar</button>
+      </form>
+      <div class="lock-error" id="lockError"></div>
+    </div>
+  </div>
+
+  <div class="ambient-bg" id="ambientBg"></div>
+  <div class="world-fx-overlay" id="worldFxOverlay"></div>
+
+  <div class="app-shell" id="appShell" style="display:none;">
+    <!-- Panel izquierdo: Selector de personaje, Presencia, Emociones, Vínculo e Interacciones -->
+    <aside class="character-stage" id="characterStage" data-emotion="neutral">
+      <!-- Selector de Personaje -->
+      <div class="char-switcher" id="charSwitcher">
+        <button class="char-tab active" data-char="mequot" type="button">
+          <span class="char-tab-dot" style="background:#ff4d6d;"></span>
+          <span>🎀 Mequot</span>
+        </button>
+        <button class="char-tab" data-char="licorice" type="button">
+          <span class="char-tab-dot" style="background:#b565ff;"></span>
+          <span>🪄 Licorice Cookie</span>
+        </button>
+      </div>
+
+      <div class="stage-top">
+        <div class="char-identity">
+          <div class="char-name-row">
+            <h1 id="charNameHeading">Mequot</h1>
+            <span class="lore-badge" id="charBadge">Die of Death</span>
+          </div>
+          <div class="char-status-line">
+            <span class="status-dot" id="statusDot"></span>
+            <span id="statusText">Acomodándose los lazos rojos</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="icon-btn" id="lockNowBtn" title="Bloquear pantalla ahora">🔒</button>
+          <button class="icon-btn" id="openSettingsBtn" title="Configurar APIs, voz y modo Sans">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de Confianza / Vínculo -->
+      <div class="affection-card" id="affectionCard" title="Nivel de confianza con Mequot">
+        <div class="affection-top">
+          <span id="affectionTitle">👀 Desconocido sospechoso</span>
+          <span class="affection-pct" id="affectionPct">18%</span>
+        </div>
+        <div class="affection-bar">
+          <div class="affection-fill" id="affectionFill" style="width: 18%"></div>
+        </div>
+      </div>
+
+      <!-- Retrato interactivo 3D con capa de emociones y onda de voz -->
+      <div class="portrait-frame" id="portraitFrame">
+        <div class="portrait-aura" id="portraitAura"></div>
+        <div class="voice-ring" id="voiceRing"></div>
+        <div class="portrait-img-wrap" id="portraitWrap" title="¡Haz clic para acariciar a Mequot!">
+          <img id="portraitImg" alt="Mequot" />
+          <div class="portrait-sheen" id="portraitSheen"></div>
+          <div class="emotion-particles" id="emotionParticles"></div>
+        </div>
+        <div class="emotion-pill" id="emotionPill">
+          <span id="emotionEmoji">🎀</span>
+          <span id="emotionLabel">Tranquila</span>
+        </div>
+      </div>
+
+      <!-- Acciones interactivas rápidas -->
+      <div class="interact-row" id="interactRow">
+        <button class="interact-btn" data-action="pet" title="Acariciar su cabeza">🫶 Acariciar</button>
+        <button class="interact-btn" data-action="tea" title="Darle té británico">🍵 Dar té</button>
+        <button class="interact-btn" data-action="sword" title="Tocar la espada de su pecho">🗡️ Espada</button>
+        <button class="interact-btn" data-action="cookie" title="Darle galletas">🍪 Galleta</button>
+      </div>
+
+      <!-- Indicador de voz y controles rápidos -->
+      <div class="stage-controls">
+        <div class="voice-visualizer" id="voiceVisualizer">
+          <span></span><span></span><span></span><span></span><span></span>
+          <span class="voice-label" id="voiceLabel">Modo Sans</span>
+        </div>
+
+        <div class="quick-actions">
+          <button class="pill-btn active" id="cycleVoiceModeBtn" title="Cambiar rápido entre Modo Sans, Voz IA y Sin Voz">
+            💀 Modo Sans
+          </button>
+          <button class="pill-btn active" id="toggleProactiveBtn" title="Mequot escribe sola cuando quiera">
+            💭 Espontánea
+          </button>
+          <button class="pill-btn" id="eventBtn" title="Disparar un evento aleatorio de Die of Death">
+            🎲 Evento
+          </button>
+        </div>
+
+        <div class="api-banner" id="apiBanner">
+          <span>⚠️ Falta tu API Key de Gemini para chatear</span>
+          <button class="banner-btn" id="bannerConfigBtn">Configurar APIs</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Panel derecho: Chat fluido -->
+    <main class="chat-panel">
+      <header class="chat-header">
+        <div class="chat-header-info">
+          <img class="mini-avatar" id="miniAvatar" alt="Mequot" />
+          <div>
+            <div class="chat-title" id="chatTitle">Chat con Mequot</div>
+            <div class="chat-subtitle" id="chatSubtitle">Conversación fluida · Haz clic en su retrato o manda varios mensajes seguidos</div>
+          </div>
+        </div>
+        <div class="chat-header-actions">
+          <button class="ghost-btn director-btn" id="openDirectorBtn" title="Inyectar ideas, cambiar personalidad y ver recuerdos extendidos">
+            🎬 Hacks
+          </button>
+          <button class="ghost-btn" id="openChatsBtn" title="Ver o cambiar entre tus chats guardados">
+            💬 Chats
+          </button>
+          <button class="ghost-btn new-chat-btn" id="newChatBtn" title="Crear un chat nuevo">
+            ➕ Nuevo
+          </button>
+          <button class="ghost-btn" id="nudgeBtn" title="Hacer que Mequot tome la iniciativa ahora">
+            ✨ Que hable
+          </button>
+          <button class="ghost-btn" id="stopAudioBtn" title="Silenciar audio actual" style="display:none;">
+            ⏹ Callar
+          </button>
+          <button class="ghost-btn danger-btn" id="deleteChatBtn" title="Eliminar este chat">
+            🗑 Eliminar
+          </button>
+        </div>
+      </header>
+
+      <section class="messages-container" id="messagesContainer">
+        <!-- Los mensajes se renderizan aquí -->
+      </section>
+
+      <!-- Indicador de escribiendo -->
+      <div class="typing-bar" id="typingBar" aria-hidden="true">
+        <div class="typing-dots">
+          <span></span><span></span><span></span>
+        </div>
+        <span id="typingLabel">Mequot está escribiendo...</span>
+      </div>
+
+      <!-- Barra de entrada -->
+      <footer class="composer-wrap">
+        <div class="buffer-hint" id="bufferHint"></div>
+        <div class="composer">
+          <button class="composer-btn mic-btn" id="micBtn" title="Hablar por micrófono">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+              <line x1="12" y1="19" x2="12" y2="23"></line>
+              <line x1="8" y1="23" x2="16" y2="23"></line>
+            </svg>
+          </button>
+
+          <textarea
+            id="messageInput"
+            rows="1"
+            placeholder="Escríbele a Mequot... (Enter envía, puedes mandar varios mensajes seguidos)"
+          ></textarea>
+
+          <button class="composer-btn send-btn" id="sendBtn" title="Enviar mensaje">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Modal de Configuración de APIs, Voz y Comportamiento -->
+  <div class="modal-backdrop" id="settingsModal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>⚙️ Configuración de Mequot</h2>
+        <button class="icon-btn" id="closeSettingsBtn" title="Cerrar">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="settings-section">
+          <h3>✨ Google Gemini API (Cerebro)</h3>
+          <label class="field">
+            <span>Gemini API Key</span>
+            <input type="password" id="geminiApiKey" placeholder="AIzaSy..." autocomplete="off" />
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>Modelo de Gemini</span>
+              <select id="geminiModel">
+                <option value="gemini-2.5-flash">gemini-2.5-flash (Rápido y Recomendado)</option>
+                <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Ultra rápido)</option>
+                <option value="gemini-2.0-flash">gemini-2.0-flash (Rápido)</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro (Más profundo)</option>
+                <option value="custom">Otro (personalizado)...</option>
+              </select>
+            </label>
+            <label class="field" id="customModelField" style="display:none;">
+              <span>Nombre del modelo</span>
+              <input type="text" id="geminiCustomModel" placeholder="ej: gemini-2.5-flash" />
+            </label>
+          </div>
+          <div class="test-row">
+            <button class="secondary-btn" id="loadModelsBtn" type="button">🔄 Cargar modelos disponibles</button>
+            <button class="secondary-btn" id="testGeminiBtn" type="button">⚡ Probar Gemini</button>
+            <span class="test-status" id="testGeminiStatus"></span>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h3>🎙️ Motor de Voz (Sans, Sin Voz, Gemini IA o Fish Audio)</h3>
+          <label class="field">
+            <span>Modo / Proveedor de Voz</span>
+            <select id="voiceProvider">
+              <option value="sans">💀 Modo Sans / Undertale (Blips retro letra por letra — Instantáneo)</option>
+              <option value="none">🔇 Sin Voz (Solo texto silencioso)</option>
+              <option value="gemini">✨ Gemini Voz IA (Usa tu misma API Key de Gemini)</option>
+              <option value="browser">🌐 Voz del Navegador (Gratis, instantánea, sin API)</option>
+              <option value="fish">🐟 Fish Audio (Opcional — requiere API Key y Voice ID)</option>
+            </select>
+          </label>
+
+          <!-- Opciones Modo Sans -->
+          <div id="sansVoiceOptions" class="voice-subpanel">
+            <label class="field">
+              <span>Estilo de sonido tipo Sans / Undertale</span>
+              <select id="sansStyle">
+                <option value="cute">🎀 Mequot Chica Retro (Dulce tipo Undertale)</option>
+                <option value="sans">💀 Sans Clásico (Grave y rítmico "eh eh eh")</option>
+                <option value="chiptune">👾 8-bit Pixel (Chiptune juguetón)</option>
+              </select>
+              <small>El texto aparece letra por letra y el tono cambia según la emoción de Mequot.</small>
+            </label>
+          </div>
+
+          <!-- Opciones Gemini TTS -->
+          <div id="geminiVoiceOptions" class="voice-subpanel" style="display:none;">
+            <label class="field">
+              <span>Voz IA de Gemini para Mequot</span>
+              <select id="geminiVoiceName">
+                <option value="Leda">Leda (Juvenil y dulce — Recomendada)</option>
+                <option value="Aoede">Aoede (Tierna y expresiva)</option>
+                <option value="Zephyr">Zephyr (Brillante y animada)</option>
+                <option value="Kore">Kore (Clara y suave)</option>
+                <option value="Callirrhoe">Callirrhoe (Relajada y amigable)</option>
+                <option value="Autonoe">Autonoe (Suave y cálida)</option>
+              </select>
+              <small>Usa tu misma Gemini API Key y adapta el tono a cada emoción de Mequot.</small>
+            </label>
+          </div>
+
+          <!-- Opciones Navegador TTS -->
+          <div id="browserVoiceOptions" class="voice-subpanel" style="display:none;">
+            <div class="field-row">
+              <label class="field">
+                <span>Voz del sistema / navegador</span>
+                <select id="browserVoiceUri"></select>
+              </label>
+              <label class="field">
+                <span>Tono (agudo/dulce): <strong id="browserPitchValue">1.15</strong></span>
+                <input type="range" id="browserPitchRange" min="0.8" max="1.6" step="0.05" value="1.15" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Opciones Fish Audio (Opcional) -->
+          <div id="fishVoiceOptions" class="voice-subpanel" style="display:none;">
+            <label class="field">
+              <span>Fish Audio API Key (opcional)</span>
+              <input type="password" id="fishApiKey" placeholder="Tu API key de fish.audio" autocomplete="off" />
+            </label>
+            <div class="field-row">
+              <label class="field">
+                <span>Voice ID (Reference ID)</span>
+                <input type="text" id="fishVoiceId" placeholder="ej: 933563129e564b19a115bedd57b7406a" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span>Modelo de Fish Audio</span>
+                <select id="fishModel">
+                  <option value="s3-pro">s3-pro (Recomendado)</option>
+                  <option value="s3-pro-free">s3-pro-free (Plan gratis)</option>
+                  <option value="s2.1-pro">s2.1-pro</option>
+                  <option value="drama-3">drama-3 (Más expresivo)</option>
+                  <option value="s1">s1 (Clásico)</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="test-row">
+            <button class="secondary-btn" id="testVoiceBtn" type="button">🔊 Probar voz / sonido</button>
+            <span class="test-status" id="testVoiceStatus"></span>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h3>💬 Velocidad de Roleplay y Animación</h3>
+          <label class="field">
+            <span>Velocidad de animación de texto: <strong id="textSpeedValue">Rápida (20ms)</strong></span>
+            <input type="range" id="textSpeedRange" min="8" max="44" step="2" value="20" />
+            <small>Más a la izquierda = texto más rápido. También puedes hacer clic en una burbuja mientras se escribe para completarla al instante.</small>
+          </label>
+
+          <label class="field">
+            <span>Espera antes de responder si sigues escribiendo: <strong id="debounceValue">0.9s</strong></span>
+            <input type="range" id="debounceRange" min="400" max="2600" step="100" value="900" />
+          </label>
+
+          <label class="field">
+            <span>Frecuencia de mensajes espontáneos: <strong id="proactiveValue">40s</strong></span>
+            <input type="range" id="proactiveRange" min="20" max="120" step="5" value="40" />
+          </label>
+        </div>
+
+        <p class="privacy-note">
+          🔒 Tus API Keys, recuerdos extendidos y hacks de personalidad se guardan únicamente en tu navegador (<code>localStorage</code>).
+        </p>
+      </div>
+
+      <div class="modal-footer">
+        <button class="secondary-btn" id="cancelSettingsBtn">Cancelar</button>
+        <button class="primary-btn" id="saveSettingsBtn">Guardar cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Director / Hacks de Personalidad y Recuerdos Extendidos -->
+  <div class="modal-backdrop" id="directorModal" aria-hidden="true">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2>🎬 Director, Hacks y Recuerdos Extendidos</h2>
+        <button class="icon-btn" id="closeDirectorBtn" title="Cerrar">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- 1. Personalidad / Hack permanente -->
+        <div class="settings-section">
+          <h3>🎭 Modo de Personalidad (Actitud de Mequot)</h3>
+          <div class="preset-grid" id="personalityPresets"></div>
+          <label class="field">
+            <span>Hack / Instrucciones extra permanentes (opcional)</span>
+            <textarea id="customHackInput" rows="2" placeholder="Ej: Llámame Alex, sé más bromista y atrevida, estamos escondidos en una cabaña mientras llueve..."></textarea>
+          </label>
+        </div>
+
+        <!-- 2. Inyectar idea / giro secreto -->
+        <div class="settings-section">
+          <h3>💡 Inyectar Idea o Giro Secreto (Ella no dice que se lo ordenaste)</h3>
+          <div class="idea-chips" id="directorIdeaChips"></div>
+          <div class="inline-form">
+            <input type="text" id="secretIdeaInput" placeholder="Escribe una idea secreta para Mequot (ej: ponte celosa, propón un reto...)" />
+            <button class="primary-btn" id="injectNowBtn" type="button">⚡ Ahora</button>
+            <button class="secondary-btn" id="queueIdeaBtn" type="button">📌 Siguiente</button>
+          </div>
+          <div class="queued-idea-banner" id="queuedIdeaBanner" style="display:none;"></div>
+        </div>
+
+        <!-- 3. Recuerdos Extendidos + Resumen de Historia -->
+        <div class="settings-section">
+          <div class="memories-header">
+            <h3>🧠 Recuerdos Extendidos (<span id="memoriesCount">0</span>/60)</h3>
+            <button class="mini-link-btn" id="clearMemoriesBtn" type="button">Borrar todos</button>
+          </div>
+
+          <div class="inline-form">
+            <select id="newMemoryCategory" class="mini-select">
+              <option value="user">👤 Sobre ti</option>
+              <option value="moment">💞 Momento</option>
+              <option value="story">📖 Historia</option>
+              <option value="pref">✨ Gusto</option>
+            </select>
+            <input type="text" id="newMemoryInput" placeholder="Añadir un recuerdo manual (ej: Mi color favorito es el rojo)" />
+            <button class="secondary-btn" id="addMemoryBtn" type="button">+ Añadir</button>
+          </div>
+
+          <div class="memories-list extended" id="memoriesList">Todavía no tiene recuerdos guardados.</div>
+
+          <label class="field" style="margin-top:6px;">
+            <span>📜 Resumen de historia larga (se actualiza solo cuando el chat crece, o edítalo tú)</span>
+            <textarea id="storySummaryInput" rows="2" placeholder="Aquí se guarda automáticamente el contexto de escenas anteriores para que nunca olvide..."></textarea>
+          </label>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="primary-btn" id="saveDirectorBtn">Guardar Hacks y Memoria</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Lista de Chats -->
+  <div class="modal-backdrop" id="chatsModal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>💬 Tus Chats con Mequot</h2>
+        <button class="icon-btn" id="closeChatsBtn" title="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <button class="primary-btn" id="modalNewChatBtn" type="button" style="width:100%;">
+          ➕ Crear nuevo chat
+        </button>
+        <div class="chats-list" id="chatsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="/lore.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
