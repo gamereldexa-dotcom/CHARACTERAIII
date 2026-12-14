@@ -10,6 +10,37 @@ const ACCESS_PIN = process.env.ACCESS_PIN !== undefined ? process.env.ACCESS_PIN
 const AUTH_COOKIE = 'mequot_session';
 const validTokens = new Set();
 
+// Optional server-side API keys (from Render Environment Variables or .env)
+function loadLocalEnv() {
+  const envPath = path.join(__dirname, '.env');
+  if (!fs.existsSync(envPath)) return;
+  const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq > 0) {
+      const k = trimmed.slice(0, eq).trim();
+      const v = trimmed.slice(eq + 1).trim().replace(/^['"]|['"]$/g, '');
+      if (!process.env[k]) process.env[k] = v;
+    }
+  }
+}
+loadLocalEnv();
+
+function getServerApiKeys() {
+  const keys = [];
+  if (process.env.GEMINI_API_KEY_1) keys.push(process.env.GEMINI_API_KEY_1.trim());
+  if (process.env.GEMINI_API_KEY_2) keys.push(process.env.GEMINI_API_KEY_2.trim());
+  if (process.env.GEMINI_API_KEYS) {
+    for (const k of process.env.GEMINI_API_KEYS.split(',')) {
+      if (k.trim()) keys.push(k.trim());
+    }
+  }
+  if (process.env.GEMINI_API_KEY) keys.push(process.env.GEMINI_API_KEY.trim());
+  return [...new Set(keys.filter(Boolean))];
+}
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -42,9 +73,7 @@ function parseCookies(req) {
   for (const pair of header.split(';')) {
     const idx = pair.indexOf('=');
     if (idx > -1) {
-      const key = pair.slice(0, idx).trim();
-      const val = pair.slice(idx + 1).trim();
-      out[key] = decodeURIComponent(val);
+      out[pair.slice(0, idx).trim()] = decodeURIComponent(pair.slice(idx + 1).trim());
     }
   }
   return out;
@@ -95,7 +124,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
     return await fetch(url, { ...options, signal: controller.signal });
   } catch (err) {
     if (err.name === 'AbortError') {
-      throw new Error(`Tiempo de espera agotado (${Math.round(timeoutMs / 1000)}s). Prueba con un modelo más rápido como gemini-2.5-flash.`);
+      throw new Error(`Tiempo de espera agotado (${Math.round(timeoutMs / 1000)}s).`);
     }
     throw err;
   } finally {
@@ -103,27 +132,18 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
   }
 }
 
-function pcmToWav(pcmBuffer, sampleRate = 24000, numChannels = 1, bitsPerSample = 16) {
-  const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
-  const blockAlign = (numChannels * bitsPerSample) / 8;
-  const dataSize = pcmBuffer.length;
-  const header = Buffer.alloc(44);
-
-  header.write('RIFF', 0);
-  header.writeUInt32LE(36 + dataSize, 4);
-  header.write('WAVE', 8);
-  header.write('fmt ', 12);
-  header.writeUInt32LE(16, 16);
-  header.writeUInt16LE(1, 20);
-  header.writeUInt16LE(numChannels, 22);
-  header.writeUInt32LE(sampleRate, 24);
-  header.writeUInt32LE(byteRate, 28);
-  header.writeUInt16LE(blockAlign, 32);
-  header.writeUInt16LE(bitsPerSample, 34);
-  header.write('data', 36);
-  header.writeUInt32LE(dataSize, 40);
-
-  return Buffer.concat([header, pcmBuffer]);
+function resolveCandidateKeys(body) {
+  const list = [];
+  if (body.apiKey && typeof body.apiKey === 'string' && body.apiKey.trim()) {
+    list.push(body.apiKey.trim());
+  }
+  if (body.backupApiKey && typeof body.backupApiKey === 'string' && body.backupApiKey.trim()) {
+    list.push(body.backupApiKey.trim());
+  }
+  for (const sk of getServerApiKeys()) {
+    list.push(sk);
+  }
+  return [...new Set(list)];
 }
 
 async function handleLogin(req, res) {
@@ -160,14 +180,14 @@ function handleLogout(req, res) {
 async function handleListModels(req, res) {
   try {
     const body = await readJsonBody(req);
-    const { apiKey } = body;
-    if (!apiKey || typeof apiKey !== 'string') {
+    const keys = resolveCandidateKeys(body);
+    if (!keys.length) {
       return sendJson(res, 400, { error: 'Falta la API Key de Google Gemini.' });
     }
 
     const upstream = await fetchWithTimeout(
       'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100',
-      { method: 'GET', headers: { 'x-goog-api-key': apiKey.trim() } },
+      { method: 'GET', headers: { 'x-goog-api-key': keys[0] } },
       15000
     );
 
@@ -192,223 +212,112 @@ async function handleListModels(req, res) {
   }
 }
 
-async function handleChatProxy(req, res) {
-  try {
-    const body = await readJsonBody(req);
-    const { apiKey, model, systemInstruction, contents, generationConfig } = body;
+async function callGeminiWithKey(apiKey, safeModel, systemInstruction, contents, generationConfig) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(safeModel)}:generateContent`;
 
-    if (!apiKey || typeof apiKey !== 'string') {
-      return sendJson(res, 400, { error: 'Falta la API Key de Google Gemini.' });
+  const baseGenConfig = {
+    temperature: 0.95,
+    topP: 0.95,
+    responseMimeType: 'application/json',
+    ...(generationConfig || {}),
+  };
+
+  const shouldTryZeroThinking =
+    /gemini-2\.5-flash/i.test(safeModel) && !baseGenConfig.thinkingConfig;
+
+  const buildPayload = (withZeroThinking) => {
+    const genConfig = withZeroThinking
+      ? { ...baseGenConfig, thinkingConfig: { thinkingBudget: 0 } }
+      : baseGenConfig;
+
+    const payload = { contents: contents || [], generationConfig: genConfig };
+    if (systemInstruction) {
+      payload.systemInstruction = { parts: [{ text: systemInstruction }] };
     }
+    return payload;
+  };
 
-    const safeModel = (model || 'gemini-2.5-flash').trim().replace(/^models\//, '');
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(safeModel)}:generateContent`;
-
-    const baseGenConfig = {
-      temperature: 0.95,
-      topP: 0.95,
-      responseMimeType: 'application/json',
-      ...(generationConfig || {}),
-    };
-
-    const shouldTryZeroThinking =
-      /gemini-2\.5-flash/i.test(safeModel) && !baseGenConfig.thinkingConfig;
-
-    const buildPayload = (withZeroThinking) => {
-      const genConfig = withZeroThinking
-        ? { ...baseGenConfig, thinkingConfig: { thinkingBudget: 0 } }
-        : baseGenConfig;
-
-      const payload = {
-        contents: contents || [],
-        generationConfig: genConfig,
-      };
-      if (systemInstruction) {
-        payload.systemInstruction = { parts: [{ text: systemInstruction }] };
-      }
-      return payload;
-    };
-
-    const callGemini = async (withZeroThinking) => {
-      const upstream = await fetchWithTimeout(
-        url,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey.trim(),
-          },
-          body: JSON.stringify(buildPayload(withZeroThinking)),
-        },
-        25000
-      );
-      const text = await upstream.text();
-      let parsed;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        parsed = { raw: text };
-      }
-      return { upstream, parsed };
-    };
-
-    let { upstream, parsed } = await callGemini(shouldTryZeroThinking);
-
-    if (!upstream.ok && shouldTryZeroThinking && upstream.status === 400) {
-      ({ upstream, parsed } = await callGemini(false));
-    }
-
-    if (!upstream.ok) {
-      let msg = parsed?.error?.message || `Error de Gemini (${upstream.status})`;
-      if (upstream.status === 404) {
-        msg = `El modelo "${safeModel}" no existe en tu API de Gemini. Abre Configuración y usa "gemini-2.5-flash" o pulsa "Cargar modelos".`;
-      }
-      return sendJson(res, upstream.status, { error: msg, details: parsed });
-    }
-
-    return sendJson(res, 200, parsed);
-  } catch (err) {
-    return sendJson(res, 500, { error: err.message || 'Error interno en /api/chat' });
-  }
-}
-
-async function handleGeminiTtsProxy(req, res) {
-  try {
-    const body = await readJsonBody(req);
-    const { apiKey, voiceName, text, emotion } = body;
-
-    if (!apiKey || typeof apiKey !== 'string') {
-      return sendJson(res, 400, { error: 'Falta tu API Key de Google Gemini.' });
-    }
-    if (!text || !text.trim()) {
-      return sendJson(res, 400, { error: 'No hay texto para sintetizar.' });
-    }
-
-    const emotionHintMap = {
-      neutral: 'Habla de forma natural, dulce y juvenil en español:',
-      happy: 'Habla con alegría, entusiasmo y tono tierno en español:',
-      nervous: 'Habla con un poco de nerviosismo y tono adorable en español:',
-      scared: 'Habla asustada, acelerada y temblorosa en español:',
-      sad: 'Habla suave, melancólica y tierna en español:',
-      shy: 'Habla tímida, dulce y ligeramente apenada en español:',
-      surprised: 'Habla sorprendida y expresiva en español:',
-      annoyed: 'Habla un poquito molesta y refunfuñona en español:',
-    };
-
-    const cue = emotionHintMap[emotion] || emotionHintMap.neutral;
-    const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent';
-
-    const payload = {
-      contents: [{ role: 'user', parts: [{ text: `${cue} "${text.trim()}"` }] }],
-      generationConfig: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: (voiceName || 'Leda').trim() },
-          },
-        },
-      },
-    };
-
+  const doFetch = async (withZeroThinking) => {
     const upstream = await fetchWithTimeout(
       url,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey.trim() },
-        body: JSON.stringify(payload),
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify(buildPayload(withZeroThinking)),
       },
-      20000
+      25000
     );
-
-    const data = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) {
-      return sendJson(res, upstream.status, { error: data?.error?.message || `Error de Gemini TTS (${upstream.status})` });
+    const text = await upstream.text();
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = { raw: text };
     }
+    return { upstream, parsed };
+  };
 
-    const part = data?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
-    if (!part) return sendJson(res, 502, { error: 'Gemini TTS no devolvió audio.' });
-
-    const mimeType = part.inlineData.mimeType || 'audio/L16;codec=pcm;rate=24000';
-    const rawBuf = Buffer.from(part.inlineData.data, 'base64');
-
-    let outBuf = rawBuf;
-    let outMime = mimeType;
-
-    if (/pcm|L16/i.test(mimeType)) {
-      const rateMatch = mimeType.match(/rate=(\d+)/i);
-      const rate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
-      outBuf = pcmToWav(rawBuf, rate, 1, 16);
-      outMime = 'audio/wav';
-    }
-
-    res.writeHead(200, {
-      'Content-Type': outMime,
-      'Content-Length': outBuf.length,
-      'Cache-Control': 'no-store',
-    });
-    res.end(outBuf);
-  } catch (err) {
-    return sendJson(res, 500, { error: err.message || 'Error interno en /api/tts-gemini' });
+  let result = await doFetch(shouldTryZeroThinking);
+  if (!result.upstream.ok && shouldTryZeroThinking && result.upstream.status === 400) {
+    result = await doFetch(false);
   }
+  return result;
 }
 
-async function handleFishTtsProxy(req, res) {
+async function handleChatProxy(req, res) {
   try {
     const body = await readJsonBody(req);
-    const { apiKey, voiceId, model, text } = body;
+    const { model, systemInstruction, contents, generationConfig } = body;
+    const keys = resolveCandidateKeys(body);
 
-    if (!apiKey || typeof apiKey !== 'string') {
-      return sendJson(res, 400, { error: 'Falta la API Key de Fish Audio.' });
-    }
-    if (!text || !text.trim()) {
-      return sendJson(res, 400, { error: 'No hay texto para sintetizar.' });
+    if (!keys.length) {
+      return sendJson(res, 400, { error: 'Falta configurar una API Key de Google Gemini en Ajustes o en el servidor.' });
     }
 
-    const fishPayload = { text: text.trim(), format: 'mp3' };
-    if (voiceId && voiceId.trim()) fishPayload.reference_id = voiceId.trim();
+    const safeModel = (model || 'gemini-2.5-flash').trim().replace(/^models\//, '');
+    let lastStatus = 500;
+    let lastParsed = null;
 
-    const upstream = await fetchWithTimeout(
-      'https://api.fish.audio/v1/tts',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey.trim()}`,
-          'Content-Type': 'application/json',
-          model: (model || 's3-pro').trim(),
-        },
-        body: JSON.stringify(fishPayload),
-      },
-      20000
-    );
+    // Automatic failover across primary + backup API keys!
+    for (let i = 0; i < keys.length; i++) {
+      const { upstream, parsed } = await callGeminiWithKey(
+        keys[i],
+        safeModel,
+        systemInstruction,
+        contents,
+        generationConfig
+      );
 
-    if (!upstream.ok) {
-      const errText = await upstream.text();
-      let errMsg = `Error de Fish Audio (${upstream.status})`;
-      try {
-        const parsed = JSON.parse(errText);
-        errMsg = parsed?.message || parsed?.detail || parsed?.error || errMsg;
-      } catch {
-        if (errText) errMsg = `${errMsg}: ${errText.slice(0, 200)}`;
+      if (upstream.ok) {
+        return sendJson(res, 200, { ...parsed, _keyIndexUsed: i + 1 });
       }
-      return sendJson(res, upstream.status, { error: errMsg });
+
+      lastStatus = upstream.status;
+      lastParsed = parsed;
+
+      // If model doesn't exist (404), switching API keys won't fix a wrong model name
+      if (upstream.status === 404) break;
+      // Otherwise (429 quota, 403/400 invalid key, 503 overloaded), try next key!
     }
 
-    const audioBuffer = Buffer.from(await upstream.arrayBuffer());
-    res.writeHead(200, {
-      'Content-Type': 'audio/mpeg',
-      'Content-Length': audioBuffer.length,
-      'Cache-Control': 'no-store',
-    });
-    res.end(audioBuffer);
+    let msg = lastParsed?.error?.message || `Error de Gemini (${lastStatus})`;
+    if (lastStatus === 404) {
+      msg = `El modelo "${safeModel}" no existe. Abre Ajustes y selecciona "gemini-2.5-flash".`;
+    } else if (lastStatus === 429) {
+      msg = 'Se agotó el límite temporal (cuota) de las API Keys configuradas. Espera un momento o revisa la API de respaldo.';
+    }
+    return sendJson(res, lastStatus, { error: msg, details: lastParsed });
   } catch (err) {
-    return sendJson(res, 500, { error: err.message || 'Error interno en /api/tts' });
+    return sendJson(res, 500, { error: err.message || 'Error interno en /api/chat' });
   }
 }
 
 function serveStatic(req, res) {
   const urlPath = (req.url || '/').split('?')[0];
 
-  // Protect character images behind auth so nobody sees them without PIN
   if (urlPath.startsWith('/assets/') && !isAuthenticated(req)) {
     res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Unauthorized');
@@ -445,7 +354,10 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true });
   }
   if (req.method === 'GET' && urlPath === '/api/auth-status') {
-    return sendJson(res, 200, { authenticated: isAuthenticated(req) });
+    return sendJson(res, 200, {
+      authenticated: isAuthenticated(req),
+      serverKeyCount: isAuthenticated(req) ? getServerApiKeys().length : 0,
+    });
   }
   if (req.method === 'POST' && urlPath === '/api/login') {
     return handleLogin(req, res);
@@ -454,15 +366,15 @@ const server = http.createServer(async (req, res) => {
     return handleLogout(req, res);
   }
 
-  // Protected API routes
   if (urlPath.startsWith('/api/')) {
     if (!isAuthenticated(req)) {
       return sendJson(res, 401, { error: 'Acceso bloqueado. Ingresa el código.' });
     }
+    if (req.method === 'GET' && urlPath === '/api/config-status') {
+      return sendJson(res, 200, { serverKeyCount: getServerApiKeys().length });
+    }
     if (req.method === 'POST' && urlPath === '/api/models') return handleListModels(req, res);
     if (req.method === 'POST' && urlPath === '/api/chat') return handleChatProxy(req, res);
-    if (req.method === 'POST' && urlPath === '/api/tts-gemini') return handleGeminiTtsProxy(req, res);
-    if (req.method === 'POST' && urlPath === '/api/tts') return handleFishTtsProxy(req, res);
   }
 
   if (req.method === 'GET') {
@@ -475,8 +387,10 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   const lanIps = getLanIps();
+  const skCount = getServerApiKeys().length;
   console.log(`\n================================================`);
   console.log(`  🔒 Servidor Privado listo!`);
+  console.log(`  🔑 APIs en servidor (.env / Render): ${skCount}`);
   console.log(`  💻 En esta PC:  http://127.0.0.1:${PORT}`);
   if (lanIps.length) {
     for (const ip of lanIps) {

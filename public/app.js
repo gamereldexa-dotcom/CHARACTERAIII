@@ -1,32 +1,31 @@
 (() => {
   const STORAGE_KEYS = {
-    SETTINGS: 'mequot_ai_settings_v4',
+    SETTINGS: 'mequot_ai_settings_v5',
+    LEGACY_V4: 'mequot_ai_settings_v4',
     LEGACY_V3: 'mequot_ai_settings_v3',
-    LEGACY_V2: 'mequot_ai_settings_v2',
-    LEGACY_V1: 'mequot_ai_settings_v1',
-    HISTORY: 'mequot_ai_history_v1',
     CHATS: 'mequot_ai_chats_v1',
     ACTIVE_CHAT: 'mequot_ai_active_chat_v1',
+    HISTORY: 'mequot_ai_history_v1',
     BOND: 'mequot_ai_bond_v2',
-    LEGACY_BOND: 'mequot_ai_bond_v1',
   };
 
   const DEFAULT_SETTINGS = {
     geminiApiKey: '',
+    geminiBackupApiKey: '',
     geminiModel: 'gemini-2.5-flash',
     geminiCustomModel: '',
-    voiceProvider: 'sans', // 'sans' | 'none' | 'gemini' | 'browser' | 'fish'
-    sansStyle: 'cute', // 'cute' | 'sans' | 'chiptune'
-    geminiVoiceName: 'Leda',
-    browserVoiceUri: '',
-    browserPitch: 1.15,
-    fishApiKey: '',
-    fishVoiceId: '',
-    fishModel: 's3-pro',
+    userNickname: '',
+    theme: 'gothic', // 'gothic' | 'rose' | 'magic' | 'oled'
+    fontSize: 'normal', // 'small' | 'normal' | 'large'
+    sansEnabled: true,
+    sansStyle: 'auto', // 'auto' | 'cute' | 'sans' | 'chiptune'
+    sansVolume: 70, // 10 - 100
+    textSpeedMs: 18, // 0 = instant
+    replyLength: 'normal', // 'short' | 'normal' | 'detailed'
     proactiveEnabled: true,
+    proactiveSeconds: 45,
+    worldEventsEnabled: true,
     debounceMs: 900,
-    proactiveSeconds: 40,
-    textSpeedMs: 20,
     personalityPreset: 'canon',
     customHack: '',
     activeCharId: 'mequot',
@@ -40,98 +39,104 @@
   };
 
   const $ = (id) => document.getElementById(id);
+
+  // Lock screen
   const lockScreen = $('lockScreen');
   const loginForm = $('loginForm');
   const pinInput = $('pinInput');
   const lockError = $('lockError');
   const lockNowBtn = $('lockNowBtn');
+
+  // Shell & Stage
   const appShell = $('appShell');
   const worldFxOverlay = $('worldFxOverlay');
+  const stageBackdrop = $('stageBackdrop');
   const characterStage = $('characterStage');
+  const openStageSheetBtn = $('openStageSheetBtn');
+  const closeStageSheetBtn = $('closeStageSheetBtn');
+  const closeStageBtn = $('closeStageBtn');
+
   const charSwitcher = $('charSwitcher');
   const charNameHeading = $('charNameHeading');
   const charBadge = $('charBadge');
-  const chatTitleEl = $('chatTitle');
-  const interactRow = $('interactRow');
-  const portraitWrap = $('portraitWrap');
-  const portraitImg = $('portraitImg');
-  const portraitSheen = $('portraitSheen');
-  const miniAvatar = $('miniAvatar');
-  const emotionParticles = $('emotionParticles');
-  const emotionEmoji = $('emotionEmoji');
-  const emotionLabel = $('emotionLabel');
   const statusDot = $('statusDot');
   const statusText = $('statusText');
-  const voiceLabel = $('voiceLabel');
-  const apiBanner = $('apiBanner');
-
   const affectionTitle = $('affectionTitle');
   const affectionPct = $('affectionPct');
   const affectionFill = $('affectionFill');
 
+  const portraitWrap = $('portraitWrap');
+  const portraitImg = $('portraitImg');
+  const portraitSheen = $('portraitSheen');
+  const emotionParticles = $('emotionParticles');
+  const emotionEmoji = $('emotionEmoji');
+  const emotionLabel = $('emotionLabel');
+  const interactRow = $('interactRow');
+  const toggleSansBtn = $('toggleSansBtn');
+  const eventBtn = $('eventBtn');
+  const apiBanner = $('apiBanner');
+  const bannerConfigBtn = $('bannerConfigBtn');
+
+  // Chat Header & Stream
+  const miniAvatar = $('miniAvatar');
+  const miniStatusDot = $('miniStatusDot');
+  const chatTitleEl = $('chatTitle');
+  const miniEmoTag = $('miniEmoTag');
+  const chatSubtitle = $('chatSubtitle');
+
+  const openDirectorBtn = $('openDirectorBtn');
+  const newChatBtn = $('newChatBtn');
+  const openChatsBtn = $('openChatsBtn');
+  const openSettingsBtn = $('openSettingsBtn');
+
   const messagesContainer = $('messagesContainer');
   const typingBar = $('typingBar');
   const typingLabel = $('typingLabel');
+  const quickTray = $('quickTray');
+  const quickTrayInner = $('quickTrayInner');
+  const toggleTrayBtn = $('toggleTrayBtn');
   const bufferHint = $('bufferHint');
   const messageInput = $('messageInput');
   const sendBtn = $('sendBtn');
-  const micBtn = $('micBtn');
-  const stopAudioBtn = $('stopAudioBtn');
-  const openChatsBtn = $('openChatsBtn');
-  const newChatBtn = $('newChatBtn');
-  const deleteChatBtn = $('deleteChatBtn');
-  const chatsModal = $('chatsModal');
-  const closeChatsBtn = $('closeChatsBtn');
-  const modalNewChatBtn = $('modalNewChatBtn');
-  const chatsListEl = $('chatsList');
 
-  const cycleVoiceModeBtn = $('cycleVoiceModeBtn');
-  const toggleProactiveBtn = $('toggleProactiveBtn');
-  const eventBtn = $('eventBtn');
-  const nudgeBtn = $('nudgeBtn');
-
-  // Settings modal elements
+  // Settings Modal
   const settingsModal = $('settingsModal');
-  const openSettingsBtn = $('openSettingsBtn');
-  const bannerConfigBtn = $('bannerConfigBtn');
+  const settingsTabs = $('settingsTabs');
   const closeSettingsBtn = $('closeSettingsBtn');
   const cancelSettingsBtn = $('cancelSettingsBtn');
   const saveSettingsBtn = $('saveSettingsBtn');
-  const loadModelsBtn = $('loadModelsBtn');
-  const testGeminiBtn = $('testGeminiBtn');
-  const testGeminiStatus = $('testGeminiStatus');
-  const testVoiceBtn = $('testVoiceBtn');
-  const testVoiceStatus = $('testVoiceStatus');
 
+  const userNicknameInput = $('userNicknameInput');
+  const themeSelect = $('themeSelect');
+  const fontSizeSelect = $('fontSizeSelect');
+  const sansEnabledCheck = $('sansEnabledCheck');
+  const sansStyleSelect = $('sansStyle');
+  const sansVolumeRange = $('sansVolumeRange');
+  const sansVolumeValue = $('sansVolumeValue');
+  const textSpeedRange = $('textSpeedRange');
+  const textSpeedValue = $('textSpeedValue');
+  const testSansBtn = $('testSansBtn');
+
+  const replyLengthSelect = $('replyLengthSelect');
+  const debounceRange = $('debounceRange');
+  const debounceValue = $('debounceValue');
+  const proactiveEnabledCheck = $('proactiveEnabledCheck');
+  const proactiveRange = $('proactiveRange');
+  const proactiveValue = $('proactiveValue');
+  const worldEventsCheck = $('worldEventsCheck');
+
+  const serverKeyNotice = $('serverKeyNotice');
   const geminiApiKeyInput = $('geminiApiKey');
+  const geminiBackupApiKeyInput = $('geminiBackupApiKey');
   const geminiModelSelect = $('geminiModel');
   const customModelField = $('customModelField');
   const geminiCustomModelInput = $('geminiCustomModel');
+  const loadModelsBtn = $('loadModelsBtn');
+  const testGeminiBtn = $('testGeminiBtn');
+  const testGeminiStatus = $('testGeminiStatus');
 
-  const voiceProviderSelect = $('voiceProvider');
-  const sansVoiceOptions = $('sansVoiceOptions');
-  const sansStyleSelect = $('sansStyle');
-  const geminiVoiceOptions = $('geminiVoiceOptions');
-  const browserVoiceOptions = $('browserVoiceOptions');
-  const fishVoiceOptions = $('fishVoiceOptions');
-  const geminiVoiceNameSelect = $('geminiVoiceName');
-  const browserVoiceUriSelect = $('browserVoiceUri');
-  const browserPitchRange = $('browserPitchRange');
-  const browserPitchValue = $('browserPitchValue');
-  const fishApiKeyInput = $('fishApiKey');
-  const fishVoiceIdInput = $('fishVoiceId');
-  const fishModelSelect = $('fishModel');
-
-  const textSpeedRange = $('textSpeedRange');
-  const textSpeedValue = $('textSpeedValue');
-  const debounceRange = $('debounceRange');
-  const debounceValue = $('debounceValue');
-  const proactiveRange = $('proactiveRange');
-  const proactiveValue = $('proactiveValue');
-
-  // Director / Hacks modal elements
+  // Director Modal
   const directorModal = $('directorModal');
-  const openDirectorBtn = $('openDirectorBtn');
   const closeDirectorBtn = $('closeDirectorBtn');
   const saveDirectorBtn = $('saveDirectorBtn');
   const personalityPresetsEl = $('personalityPresets');
@@ -149,22 +154,25 @@
   const clearMemoriesBtn = $('clearMemoriesBtn');
   const storySummaryInput = $('storySummaryInput');
 
+  // Chats Modal
+  const chatsModal = $('chatsModal');
+  const closeChatsBtn = $('closeChatsBtn');
+  const modalNewChatBtn = $('modalNewChatBtn');
+  const deleteCurrentChatBtn = $('deleteCurrentChatBtn');
+  const chatsListEl = $('chatsList');
+
   const toastContainer = $('toastContainer');
 
   // App State
   let settings = loadSettings();
-  let bond = loadBond();
+  let serverKeyCount = 0;
+  let bond = { affection: 18, memories: [], storySummary: '', summarizedUpTo: 0 };
   let chatsState = loadChatsState();
   let history = getActiveChat().messages;
   let currentEmotion = 'neutral';
-  let currentImageSrc = getActiveChar().defaultPortrait;
+  let currentImageSrc = '';
   let queuedSecretIdea = '';
 
-  function getActiveChar() {
-    return (window.CHARACTERS && (window.CHARACTERS[settings.activeCharId] || window.CHARACTERS.mequot)) || {};
-  }
-
-  // Fluid conversation engine state
   let pendingUserMessages = [];
   let debounceTimer = null;
   let proactiveTimer = null;
@@ -176,71 +184,121 @@
   let skipCurrentTypewriter = false;
   let isSummarizing = false;
 
-  // Audio / Sans blip state
   let audioCtx = null;
-  let audioQueue = [];
-  let isPlayingAudio = false;
-  let currentAudioEl = null;
-
-  // Speech recognition state
-  let recognition = null;
-  let isRecording = false;
   let lastPetReactionTime = 0;
+  let appInitialized = false;
+
+  function getActiveChar() {
+    return (window.CHARACTERS && (window.CHARACTERS[settings.activeCharId] || window.CHARACTERS.mequot)) || {};
+  }
+
+  function hasUsableApiKey() {
+    return Boolean(settings.geminiApiKey || settings.geminiBackupApiKey || serverKeyCount > 0);
+  }
 
   // ================= STORAGE =================
   function loadSettings() {
     try {
-      const rawV4 = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-      if (rawV4) return { ...DEFAULT_SETTINGS, ...JSON.parse(rawV4) };
-      const rawOld = localStorage.getItem(STORAGE_KEYS.LEGACY_V3)
-        || localStorage.getItem(STORAGE_KEYS.LEGACY_V2)
-        || localStorage.getItem(STORAGE_KEYS.LEGACY_V1);
+      const rawV5 = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+      if (rawV5) return { ...DEFAULT_SETTINGS, ...JSON.parse(rawV5) };
+      const rawOld = localStorage.getItem(STORAGE_KEYS.LEGACY_V4) || localStorage.getItem(STORAGE_KEYS.LEGACY_V3);
       if (rawOld) {
         const legacy = JSON.parse(rawOld);
-        const migrated = { ...DEFAULT_SETTINGS, ...legacy };
-        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(migrated));
-        return migrated;
-      }
-      return { ...DEFAULT_SETTINGS };
-    } catch {
-      return { ...DEFAULT_SETTINGS };
-    }
-  }
-
-  function saveSettingsToStorage() {
-    localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
-  }
-
-  function loadBond() {
-    try {
-      const rawV2 = localStorage.getItem(STORAGE_KEYS.BOND);
-      if (rawV2) {
-        const parsed = JSON.parse(rawV2);
-        return {
-          affection: typeof parsed.affection === 'number' ? parsed.affection : 18,
-          memories: Array.isArray(parsed.memories) ? parsed.memories : [],
-          storySummary: typeof parsed.storySummary === 'string' ? parsed.storySummary : '',
-          summarizedUpTo: Number(parsed.summarizedUpTo) || 0,
-        };
-      }
-      const rawOld = localStorage.getItem(STORAGE_KEYS.LEGACY_BOND);
-      if (rawOld) {
-        const old = JSON.parse(rawOld);
         const migrated = {
-          affection: typeof old.affection === 'number' ? old.affection : 18,
-          memories: (Array.isArray(old.memories) ? old.memories : []).map((m) =>
-            typeof m === 'string' ? { category: 'user', text: m } : m
-          ),
-          storySummary: '',
-          summarizedUpTo: 0,
+          ...DEFAULT_SETTINGS,
+          ...legacy,
+          sansEnabled: legacy.voiceProvider !== 'none',
+          sansStyle: legacy.sansStyle || 'auto',
         };
-        localStorage.setItem(STORAGE_KEYS.BOND, JSON.stringify(migrated));
+        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(migrated));
         return migrated;
       }
     } catch {
       // ignore
     }
-    return { affection: 18, memories: [], storySummary: '', summarizedUpTo: 0 };
+    return { ...DEFAULT_SETTINGS };
+  }
+
+  function saveSettingsToStorage() {
+    localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+    applyAppearance();
+  }
+
+  function applyAppearance() {
+    document.documentElement.setAttribute('data-theme', settings.theme || 'gothic');
+    document.documentElement.setAttribute('data-fontsize', settings.fontSize || 'normal');
+  }
+  applyAppearance();
+
+  function loadChatsState() {
+    try {
+      const savedChats = JSON.parse(localStorage.getItem(STORAGE_KEYS.CHATS) || 'null');
+      const activeId = localStorage.getItem(STORAGE_KEYS.ACTIVE_CHAT);
+      if (Array.isArray(savedChats) && savedChats.length > 0) {
+        const validActive = savedChats.some((c) => c.id === activeId) ? activeId : savedChats[0].id;
+        return { chats: savedChats, activeId: validActive };
+      }
+
+      const legacy = JSON.parse(localStorage.getItem(STORAGE_KEYS.HISTORY) || '[]');
+      const firstId = `chat_mequot_${Date.now()}`;
+      const state = {
+        chats: [{
+          id: firstId,
+          charId: 'mequot',
+          title: 'Chat principal',
+          updatedAt: Date.now(),
+          affection: 18,
+          memories: [],
+          storySummary: '',
+          summarizedUpTo: 0,
+          messages: Array.isArray(legacy) ? legacy : [],
+        }],
+        activeId: firstId,
+      };
+      localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(state.chats));
+      localStorage.setItem(STORAGE_KEYS.ACTIVE_CHAT, state.activeId);
+      return state;
+    } catch {
+      const firstId = `chat_mequot_${Date.now()}`;
+      return {
+        chats: [{ id: firstId, charId: 'mequot', title: 'Chat principal', updatedAt: Date.now(), affection: 18, memories: [], storySummary: '', summarizedUpTo: 0, messages: [] }],
+        activeId: firstId,
+      };
+    }
+  }
+
+  function getChatsForActiveChar() {
+    const cid = getActiveChar().id || 'mequot';
+    return chatsState.chats.filter((c) => (c.charId || 'mequot') === cid);
+  }
+
+  function getActiveChat() {
+    const char = getActiveChar();
+    const cid = char.id || 'mequot';
+    const charChats = getChatsForActiveChar();
+    let found = charChats.find((c) => c.id === chatsState.activeId);
+    if (!found) {
+      if (charChats.length > 0) {
+        found = charChats[0];
+      } else {
+        found = {
+          id: `chat_${cid}_${Date.now()}`,
+          charId: cid,
+          title: `Chat con ${char.name}`,
+          updatedAt: Date.now(),
+          affection: 18,
+          memories: [],
+          storySummary: '',
+          summarizedUpTo: 0,
+          messages: [],
+        };
+        chatsState.chats.unshift(found);
+        localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(chatsState.chats));
+      }
+      chatsState.activeId = found.id;
+      localStorage.setItem(STORAGE_KEYS.ACTIVE_CHAT, found.id);
+    }
+    return found;
   }
 
   function saveBond() {
@@ -261,73 +319,6 @@
     bond.memories = Array.isArray(active.memories) ? active.memories : [];
     bond.storySummary = typeof active.storySummary === 'string' ? active.storySummary : '';
     bond.summarizedUpTo = Number(active.summarizedUpTo) || 0;
-    localStorage.setItem(STORAGE_KEYS.BOND, JSON.stringify(bond));
-  }
-
-  function loadChatsState() {
-    try {
-      const savedChats = JSON.parse(localStorage.getItem(STORAGE_KEYS.CHATS) || 'null');
-      const activeId = localStorage.getItem(STORAGE_KEYS.ACTIVE_CHAT);
-      if (Array.isArray(savedChats) && savedChats.length > 0) {
-        const validActive = savedChats.some((c) => c.id === activeId) ? activeId : savedChats[0].id;
-        return { chats: savedChats, activeId: validActive };
-      }
-
-      // Migrate single legacy history into first chat
-      const legacy = JSON.parse(localStorage.getItem(STORAGE_KEYS.HISTORY) || '[]');
-      const firstId = `chat_${Date.now()}`;
-      const state = {
-        chats: [{
-          id: firstId,
-          title: 'Chat principal',
-          updatedAt: Date.now(),
-          messages: Array.isArray(legacy) ? legacy : [],
-        }],
-        activeId: firstId,
-      };
-      localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(state.chats));
-      localStorage.setItem(STORAGE_KEYS.ACTIVE_CHAT, state.activeId);
-      return state;
-    } catch {
-      const firstId = `chat_${Date.now()}`;
-      return {
-        chats: [{ id: firstId, title: 'Chat principal', updatedAt: Date.now(), messages: [] }],
-        activeId: firstId,
-      };
-    }
-  }
-
-  function getChatsForActiveChar() {
-    const cid = getActiveChar().id;
-    return chatsState.chats.filter((c) => (c.charId || 'mequot') === cid);
-  }
-
-  function getActiveChat() {
-    const cid = getActiveChar().id;
-    const charChats = getChatsForActiveChar();
-    let found = charChats.find((c) => c.id === chatsState.activeId);
-    if (!found) {
-      if (charChats.length > 0) {
-        found = charChats[0];
-      } else {
-        found = {
-          id: `chat_${cid}_${Date.now()}`,
-          charId: cid,
-          title: `Chat con ${getActiveChar().name}`,
-          updatedAt: Date.now(),
-          affection: 18,
-          memories: [],
-          storySummary: '',
-          summarizedUpTo: 0,
-          messages: [],
-        };
-        chatsState.chats.unshift(found);
-        localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(chatsState.chats));
-      }
-      chatsState.activeId = found.id;
-      localStorage.setItem(STORAGE_KEYS.ACTIVE_CHAT, found.id);
-    }
-    return found;
   }
 
   function saveHistory() {
@@ -338,172 +329,13 @@
     active.updatedAt = Date.now();
     const firstUserMsg = trimmed.find((m) => m.role === 'user');
     if (firstUserMsg) {
-      active.title = firstUserMsg.text.replace(/\s+/g, ' ').slice(0, 34);
+      active.title = firstUserMsg.text.replace(/\s+/g, ' ').slice(0, 36);
     }
     localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(chatsState.chats));
     localStorage.setItem(STORAGE_KEYS.ACTIVE_CHAT, chatsState.activeId);
   }
 
-  function cancelOngoingActivity() {
-    generationToken++;
-    skipCurrentTypewriter = true;
-    if (activeChatAbort) activeChatAbort.abort();
-    clearProactiveTimer();
-    stopAudio();
-    isGenerating = false;
-    isBursting = false;
-    setTypingUI(false);
-    unansweredProactiveCount = 0;
-  }
-
-  function createNewChat() {
-    cancelOngoingActivity();
-    const char = getActiveChar();
-    const newId = `chat_${char.id}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
-    const newChat = {
-      id: newId,
-      charId: char.id,
-      title: `Chat nuevo (${char.name})`,
-      updatedAt: Date.now(),
-      affection: 18,
-      memories: [],
-      storySummary: '',
-      summarizedUpTo: 0,
-      messages: [],
-    };
-    chatsState.chats.unshift(newChat);
-    chatsState.activeId = newId;
-    history = newChat.messages;
-    syncBondFromActiveChat();
-    updateAffectionUI();
-    renderMemoriesUI();
-    if (storySummaryInput) storySummaryInput.value = '';
-    localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(chatsState.chats));
-    localStorage.setItem(STORAGE_KEYS.ACTIVE_CHAT, newId);
-    messagesContainer.innerHTML = '';
-    setEmotion('neutral');
-    seedWelcomeMessage();
-    closeChatsModal();
-    showToast(`✨ Nuevo chat con ${char.name} (sin memoria anterior)`);
-  }
-
-  function switchToChat(chatId) {
-    if (chatId === chatsState.activeId) {
-      closeChatsModal();
-      return;
-    }
-    cancelOngoingActivity();
-    chatsState.activeId = chatId;
-    localStorage.setItem(STORAGE_KEYS.ACTIVE_CHAT, chatId);
-    const active = getActiveChat();
-    history = active.messages;
-    syncBondFromActiveChat();
-    updateAffectionUI();
-    renderMemoriesUI();
-    if (storySummaryInput) storySummaryInput.value = bond.storySummary || '';
-    messagesContainer.innerHTML = '';
-    seedWelcomeMessage();
-    closeChatsModal();
-    showToast('💬 Chat cambiado');
-  }
-
-  function deleteChatById(chatId) {
-    const idx = chatsState.chats.findIndex((c) => c.id === chatId);
-    if (idx === -1) return;
-
-    const wasActive = chatId === chatsState.activeId;
-    chatsState.chats.splice(idx, 1);
-
-    const charChats = getChatsForActiveChar();
-    if (charChats.length === 0) {
-      const char = getActiveChar();
-      const freshId = `chat_${char.id}_${Date.now()}`;
-      chatsState.chats.unshift({
-        id: freshId,
-        charId: char.id,
-        title: `Chat con ${char.name}`,
-        updatedAt: Date.now(),
-        affection: 18,
-        memories: [],
-        storySummary: '',
-        summarizedUpTo: 0,
-        messages: [],
-      });
-      chatsState.activeId = freshId;
-    } else if (wasActive) {
-      chatsState.activeId = charChats[0].id;
-    }
-
-    localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(chatsState.chats));
-    localStorage.setItem(STORAGE_KEYS.ACTIVE_CHAT, chatsState.activeId);
-
-    if (wasActive) {
-      cancelOngoingActivity();
-      const active = getActiveChat();
-      history = active.messages;
-      syncBondFromActiveChat();
-      updateAffectionUI();
-      renderMemoriesUI();
-      if (storySummaryInput) storySummaryInput.value = bond.storySummary || '';
-      messagesContainer.innerHTML = '';
-      setEmotion('neutral');
-      seedWelcomeMessage();
-    }
-    renderChatsList();
-    showToast('🗑 Chat eliminado');
-  }
-
-  function renderChatsList() {
-    chatsListEl.innerHTML = '';
-    const charChats = getChatsForActiveChar();
-    for (const c of charChats) {
-      const item = document.createElement('div');
-      item.className = `chat-item${c.id === chatsState.activeId ? ' active' : ''}`;
-
-      const info = document.createElement('div');
-      info.className = 'chat-item-info';
-
-      const title = document.createElement('div');
-      title.className = 'chat-item-title';
-      title.textContent = c.title || 'Chat con Mequot';
-
-      const meta = document.createElement('div');
-      meta.className = 'chat-item-meta';
-      meta.textContent = `${c.messages.length} mensajes · ${formatTime(c.updatedAt || Date.now())}`;
-
-      info.appendChild(title);
-      info.appendChild(meta);
-      info.addEventListener('click', () => switchToChat(c.id));
-
-      const delBtn = document.createElement('button');
-      delBtn.className = 'chat-item-del';
-      delBtn.type = 'button';
-      delBtn.textContent = '🗑';
-      delBtn.title = 'Eliminar este chat';
-      delBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (confirm('¿Eliminar este chat?')) {
-          deleteChatById(c.id);
-        }
-      });
-
-      item.appendChild(info);
-      item.appendChild(delBtn);
-      chatsListEl.appendChild(item);
-    }
-  }
-
-  function openChatsModal() {
-    renderChatsList();
-    chatsModal.classList.add('open');
-    chatsModal.setAttribute('aria-hidden', 'false');
-  }
-
-  function closeChatsModal() {
-    chatsModal.classList.remove('open');
-    chatsModal.setAttribute('aria-hidden', 'true');
-  }
-
+  // ================= UI HELPERS =================
   function showToast(msg, isError = false) {
     const el = document.createElement('div');
     el.className = `toast${isError ? ' error' : ''}`;
@@ -511,10 +343,9 @@
     toastContainer.appendChild(el);
     setTimeout(() => {
       el.style.opacity = '0';
-      el.style.transform = 'translateY(6px)';
-      el.style.transition = 'all 0.25s ease';
-      setTimeout(() => el.remove(), 260);
-    }, 4200);
+      el.style.transition = 'opacity 0.22s ease';
+      setTimeout(() => el.remove(), 240);
+    }, 3400);
   }
 
   function showSystemErrorInChat(msg) {
@@ -522,8 +353,8 @@
     el.className = 'system-error-bubble';
     el.textContent = `⚠️ ${msg}`;
     const btn = document.createElement('button');
-    btn.textContent = 'Abrir Configuración';
-    btn.addEventListener('click', openSettings);
+    btn.textContent = 'Ajustes';
+    btn.addEventListener('click', () => openSettings('tabApis'));
     el.appendChild(btn);
     messagesContainer.appendChild(el);
     scrollToBottom();
@@ -549,13 +380,31 @@
   }
 
   function describeSpeed(ms) {
+    if (ms <= 0) return 'Instantánea';
     if (ms <= 12) return `Ultra rápida (${ms}ms)`;
     if (ms <= 22) return `Rápida (${ms}ms)`;
     if (ms <= 32) return `Normal (${ms}ms)`;
     return `Cinemática (${ms}ms)`;
   }
 
-  // ================= AFFECTION & EXTENDED MEMORIES =================
+  // Mobile character bottom sheet
+  function openStageSheet() {
+    if (window.innerWidth > 860) return;
+    characterStage.classList.add('sheet-open');
+    stageBackdrop.classList.add('open');
+  }
+
+  function closeStageSheet() {
+    characterStage.classList.remove('sheet-open');
+    stageBackdrop.classList.remove('open');
+  }
+
+  openStageSheetBtn.addEventListener('click', openStageSheet);
+  closeStageSheetBtn.addEventListener('click', closeStageSheet);
+  closeStageBtn.addEventListener('click', closeStageSheet);
+  stageBackdrop.addEventListener('click', closeStageSheet);
+
+  // ================= AFFECTION & MEMORIES =================
   function getAffectionLevel(val) {
     const levels = getActiveChar().affectionLevels || [];
     let current = levels[0] || { title: 'Amigable', emoji: '🎀', hint: '' };
@@ -572,21 +421,19 @@
     affectionTitle.textContent = `${lvl.emoji} ${lvl.title}`;
     affectionPct.textContent = `${clamped}%`;
     affectionFill.style.width = `${clamped}%`;
+    chatSubtitle.textContent = `${lvl.emoji} ${lvl.title} (${clamped}%) · Toca para ver perfil`;
   }
 
   function adjustAffection(delta) {
     if (!delta || isNaN(delta)) return;
     const prevLevel = getAffectionLevel(bond.affection).title;
     bond.affection = Math.max(0, Math.min(100, bond.affection + delta));
-    const active = getActiveChat();
-    active.affection = bond.affection;
-    localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(chatsState.chats));
     saveBond();
     updateAffectionUI();
     const newLevel = getAffectionLevel(bond.affection);
     if (newLevel.title !== prevLevel && delta > 0) {
-      showToast(`💛 ¡Subió tu vínculo con Mequot! Ahora eres: ${newLevel.emoji} ${newLevel.title}`);
-      spawnParticles('happy', 6);
+      showToast(`💛 Vínculo subió a: ${newLevel.emoji} ${newLevel.title}`);
+      spawnParticles('happy', 5);
     }
   }
 
@@ -613,7 +460,7 @@
   function renderMemoriesUI() {
     memoriesCount.textContent = String(bond.memories.length);
     if (!bond.memories.length) {
-      memoriesList.textContent = 'Todavía no tiene recuerdos guardados.';
+      memoriesList.textContent = 'Sin recuerdos todavía.';
       return;
     }
     memoriesList.innerHTML = '';
@@ -625,7 +472,6 @@
       label.textContent = `${icon} ${mem.text}`;
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
-      delBtn.title = 'Eliminar recuerdo';
       delBtn.textContent = '×';
       delBtn.addEventListener('click', () => {
         bond.memories.splice(idx, 1);
@@ -638,26 +484,35 @@
     });
   }
 
+  function stripMarkup(text) {
+    return (text || '')
+      .replace(/\[(shake|wave|whisper|glow|glitch)\]/gi, '')
+      .replace(/\[\/(shake|wave|whisper|glow|glitch)\]/gi, '')
+      .trim();
+  }
+
   async function maybeAutoSummarizeHistory() {
-    if (isSummarizing || !settings.geminiApiKey) return;
+    if (isSummarizing || !hasUsableApiKey()) return;
     if (history.length - bond.summarizedUpTo < 34) return;
 
     isSummarizing = true;
     try {
-      const sliceToSummarize = history.slice(bond.summarizedUpTo, history.length - 16);
-      if (sliceToSummarize.length < 12) return;
+      const slice = history.slice(bond.summarizedUpTo, history.length - 16);
+      if (slice.length < 12) return;
 
-      const transcript = sliceToSummarize
-        .map((m) => `${m.role === 'user' ? 'Usuario' : 'Mequot'}: ${cleanTextForSpeech(m.text)}`)
+      const charName = getActiveChar().name;
+      const transcript = slice
+        .map((m) => `${m.role === 'user' ? 'Usuario' : charName}: ${stripMarkup(m.text)}`)
         .join('\n');
 
-      const prompt = `Resume en máximo 4 frases cortas en español lo más importante que pasó entre el Usuario y Mequot para mantener continuidad de memoria a largo plazo.${bond.storySummary ? `\nResumen previo: ${bond.storySummary}` : ''}\n\nNuevos mensajes:\n${transcript}`;
+      const prompt = `Resume en máximo 4 frases breves en español lo más importante ocurrido entre el Usuario y ${charName} para conservar memoria a largo plazo.${bond.storySummary ? `\nResumen previo: ${bond.storySummary}` : ''}\n\nNuevos mensajes:\n${transcript}`;
 
       const resp = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           apiKey: settings.geminiApiKey,
+          backupApiKey: settings.geminiBackupApiKey,
           model: getActiveGeminiModel(),
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
           generationConfig: { temperature: 0.4, maxOutputTokens: 220, responseMimeType: 'text/plain' },
@@ -671,8 +526,8 @@
         saveBond();
         if (storySummaryInput) storySummaryInput.value = bond.storySummary;
       }
-    } catch (e) {
-      console.warn('Auto-summary skipped:', e);
+    } catch {
+      // ignore
     } finally {
       isSummarizing = false;
     }
@@ -684,30 +539,43 @@
     const presets = char.personalityPresets || {};
     const preset = presets[settings.personalityPreset] || presets.canon || Object.values(presets)[0];
 
-    let extra = `\n\n=== ACTITUD Y PERSONALIDAD ACTIVA ===\n- ${preset ? preset.instruction : ''}\n`;
-    if (settings.customHack && settings.customHack.trim()) {
-      extra += `- Reglas/Personalidad extra del usuario (síguelas con naturalidad): ${settings.customHack.trim()}\n`;
+    let extra = `\n\n=== PREFERENCIAS Y ESTILO DE CONVERSACIÓN ===\n`;
+    extra += `- Actitud activa: ${preset ? preset.instruction : ''}\n`;
+
+    if (settings.userNickname && settings.userNickname.trim()) {
+      extra += `- El usuario se llama "${settings.userNickname.trim()}" (llámalo por su nombre con naturalidad cuando encaje).\n`;
     }
 
-    extra += `\n=== ESTADO ACTUAL DEL VÍNCULO ===\n- Nivel de confianza: ${bond.affection}/100 (${lvl.title} — ${lvl.hint})\n`;
+    if (settings.replyLength === 'short') {
+      extra += `- Longitud preferida: CORTA. Envía solo 1 o 2 burbujas breves y ágiles tipo chat rápido.\n`;
+    } else if (settings.replyLength === 'detailed') {
+      extra += `- Longitud preferida: DETALLADA. Envía de 2 a 4 burbujas ricas en expresividad, reacciones y *acciones breves*.\n`;
+    } else {
+      extra += `- Longitud preferida: NORMAL (1 a 3 burbujas naturales).\n`;
+    }
+
+    if (settings.customHack && settings.customHack.trim()) {
+      extra += `- Reglas/Contexto extra del usuario: ${settings.customHack.trim()}\n`;
+    }
+
+    extra += `\n=== ESTADO ACTUAL DEL VÍNCULO ===\n- Confianza: ${bond.affection}/100 (${lvl.title} — ${lvl.hint})\n`;
 
     if (bond.storySummary && bond.storySummary.trim()) {
-      extra += `\n=== RESUMEN DE ESCENAS ANTERIORES (MEMORIA LARGA) ===\n${bond.storySummary.trim()}\n`;
+      extra += `\n=== RESUMEN DE ESCENAS ANTERIORES ===\n${bond.storySummary.trim()}\n`;
     }
 
     if (bond.memories.length) {
       const grouped = bond.memories.map((m) => `[${m.category}] ${m.text}`).join(' | ');
-      extra += `\n=== RECUERDOS EXTENDIDOS QUE GUARDAS ===\n${grouped}\n`;
+      extra += `\n=== RECUERDOS DE ESTE CHAT ===\n${grouped}\n`;
     }
 
     return char.systemPrompt + extra;
   }
 
-  // ================= KINETIC ANIMATED TEXT PARSER =================
+  // ================= KINETIC TEXT & SANS BLIPS =================
   function parseKineticTokens(text) {
-    // Supports *action* and [shake|wave|blush|whisper|glow|glitch]...[/tag]
     const tokens = [];
-    const regex = /\[(shake|wave|blush|whisper|glow|glitch)\]([\s\S]*?)\[\/\1\]|\*([^*\n]+)\*/gi;
+    const regex = /\[(shake|wave|whisper|glow|glitch)\]([\s\S]*?)\[\/\1\]|\*([^*\n]+)\*/gi;
     let lastIndex = 0;
     let match;
 
@@ -765,7 +633,6 @@
     }
   }
 
-  // ================= SANS / UNDERTALE WEB AUDIO BLIP ENGINE =================
   function ensureAudioCtx() {
     if (!audioCtx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -777,11 +644,17 @@
     return audioCtx;
   }
 
+  function resolveSansStyle() {
+    if (settings.sansStyle && settings.sansStyle !== 'auto') return settings.sansStyle;
+    return getActiveChar().defaultSansStyle || 'cute';
+  }
+
   function playSansBlip(emotion = 'neutral', styleOverride = null, fxOverride = null) {
+    if (!settings.sansEnabled && !styleOverride) return;
     const ctx = ensureAudioCtx();
     if (!ctx) return;
 
-    const style = styleOverride || settings.sansStyle || 'cute';
+    const style = styleOverride || resolveSansStyle();
     const now = ctx.currentTime;
 
     let baseFreq = 435;
@@ -790,12 +663,12 @@
     let filterFreq = 1950;
 
     if (style === 'sans') {
-      baseFreq = 162;
+      baseFreq = 165;
       wave = 'square';
-      duration = 0.06;
-      filterFreq = 720;
+      duration = 0.058;
+      filterFreq = 740;
     } else if (style === 'chiptune') {
-      baseFreq = 520;
+      baseFreq = 515;
       wave = 'square';
       duration = 0.044;
       filterFreq = 2200;
@@ -804,24 +677,24 @@
     const emotionMult = {
       neutral: 1.0,
       happy: 1.15,
-      flirty: 1.07,
-      smug: 0.96,
       nervous: 1.12,
       scared: 1.24,
       sad: 0.84,
-      shy: 1.09,
+      shy: 1.08,
       surprised: 1.22,
       annoyed: 0.9,
     }[emotion] || 1.0;
 
+    const volScale = Math.max(0.1, Math.min(1, (Number(settings.sansVolume) || 70) / 100));
     let fxMult = 1.0;
-    let vol = style === 'sans' ? 0.088 : 0.105;
+    let vol = (style === 'sans' ? 0.11 : 0.13) * volScale;
+
     if (fxOverride === 'shake') { fxMult = 1.18; vol *= 1.15; }
-    else if (fxOverride === 'whisper') { fxMult = 0.86; vol *= 0.5; }
-    else if (fxOverride === 'wave' || fxOverride === 'blush') { fxMult = 1.1; }
+    else if (fxOverride === 'whisper') { fxMult = 0.86; vol *= 0.48; }
+    else if (fxOverride === 'wave') { fxMult = 1.1; }
     else if (fxOverride === 'glitch') { fxMult = 0.7 + Math.random() * 0.7; wave = 'sawtooth'; }
 
-    const jitter = (Math.random() - 0.5) * (emotion === 'scared' || fxOverride === 'shake' ? 0.16 : 0.07);
+    const jitter = (Math.random() - 0.5) * (emotion === 'scared' || fxOverride === 'shake' ? 0.15 : 0.07);
     const freq = Math.max(90, baseFreq * emotionMult * fxMult * (1 + jitter));
 
     const osc = ctx.createOscillator();
@@ -847,20 +720,26 @@
     osc.stop(now + duration + 0.01);
   }
 
-  async function typewriteBubble(textEl, fullText, emotion, myToken, withSansSound = true) {
+  async function typewriteBubble(textEl, fullText, emotion, myToken, playBlips = true) {
+    const baseSpeed = Number(settings.textSpeedMs);
+    if (baseSpeed <= 0) {
+      renderRichText(textEl, fullText);
+      if (playBlips && settings.sansEnabled) playSansBlip(emotion);
+      scrollToBottom();
+      return;
+    }
+
     textEl.innerHTML = '';
     skipCurrentTypewriter = false;
 
     const tokens = parseKineticTokens(fullText);
     const hasDialogue = tokens.some((t) => t.type === 'dialogue' && t.text.trim().length > 0);
-    if (withSansSound && hasDialogue) setSpeakingUI(true);
+    if (playBlips && settings.sansEnabled && hasDialogue) setSpeakingUI(true);
 
-    const baseSpeed = Math.max(8, Number(settings.textSpeedMs) || 20);
-    const emoFactor = emotion === 'scared' ? 0.82 : emotion === 'sad' ? 1.3 : 1.0;
-    const speedBase = Math.max(8, Math.round(baseSpeed * emoFactor));
+    const emoFactor = emotion === 'scared' ? 0.82 : emotion === 'sad' ? 1.28 : 1.0;
+    const speedBase = Math.max(6, Math.round(baseSpeed * emoFactor));
     let charCounter = 0;
 
-    // Click bubble to instantly complete typing
     const onSkipClick = () => { skipCurrentTypewriter = true; };
     textEl.addEventListener('click', onSkipClick, { once: true });
 
@@ -897,15 +776,15 @@
         const isSpace = /\s/.test(ch);
         const isPunct = /[.,!?¿¡…—*]/.test(ch);
 
-        if (withSansSound && tok.type === 'dialogue' && !isSpace && !isPunct) {
+        if (playBlips && settings.sansEnabled && tok.type === 'dialogue' && !isSpace && !isPunct) {
           if (charCounter % 2 === 0) {
             playSansBlip(emotion, null, tok.fx);
           }
           charCounter++;
         }
 
-        const stepSpeed = tok.type === 'action' ? Math.max(8, speedBase * 0.55) : speedBase;
-        const pause = isPunct ? stepSpeed * 2.4 : isSpace ? stepSpeed * 0.45 : stepSpeed;
+        const stepSpeed = tok.type === 'action' ? Math.max(6, speedBase * 0.55) : speedBase;
+        const pause = isPunct ? stepSpeed * 2.3 : isSpace ? stepSpeed * 0.45 : stepSpeed;
         await sleep(pause);
       }
     }
@@ -913,7 +792,7 @@
     textEl.removeEventListener('click', onSkipClick);
     renderRichText(textEl, fullText);
     scrollToBottom();
-    if (withSansSound && hasDialogue) setSpeakingUI(false);
+    if (playBlips && settings.sansEnabled && hasDialogue) setSpeakingUI(false);
   }
 
   // ================= EMOTIONS & VISUALS =================
@@ -927,8 +806,9 @@
     document.documentElement.style.setProperty('--emotion-accent', info.accent);
     emotionEmoji.textContent = info.emoji;
     emotionLabel.textContent = info.label;
+    miniEmoTag.textContent = `${info.emoji} ${info.label}`;
 
-    if (!isGenerating && !isBursting && !isPlayingAudio) {
+    if (!isGenerating && !isBursting) {
       statusText.textContent = info.statusText;
     }
 
@@ -939,7 +819,7 @@
         portraitImg.src = info.image;
         miniAvatar.src = info.image;
         portraitImg.classList.remove('fading');
-      }, 130);
+      }, 120);
     }
 
     spawnParticles(validKey);
@@ -957,7 +837,7 @@
       p.style.top = `${28 + Math.random() * 52}%`;
       p.style.animationDelay = `${i * 0.12}s`;
       emotionParticles.appendChild(p);
-      setTimeout(() => p.remove(), 2400);
+      setTimeout(() => p.remove(), 2300);
     }
   }
 
@@ -976,48 +856,30 @@
     }, 1700);
   }
 
-  function getVoiceStatusText() {
-    switch (settings.voiceProvider) {
-      case 'sans':
-        return settings.sansStyle === 'sans' ? 'Modo Sans Clásico 💀' : 'Modo Sans (Mequot) 🎀';
-      case 'none':
-        return 'Modo Sin Voz 🔇';
-      case 'gemini':
-        return settings.geminiApiKey ? `Voz Gemini (${settings.geminiVoiceName})` : 'Falta Gemini API Key';
-      case 'browser':
-        return 'Voz Navegador (Gratis)';
-      case 'fish':
-        return settings.fishApiKey ? 'Voz Fish Audio lista' : 'Fish Audio sin API Key';
-      default:
-        return 'Modo Sans 💀';
-    }
-  }
-
-  function setTypingUI(active, label = 'Mequot está escribiendo...') {
+  function setTypingUI(active, label = null) {
+    const charName = getActiveChar().name;
+    const text = label || `${charName} está escribiendo...`;
     typingBar.classList.toggle('visible', active);
-    typingLabel.textContent = label;
+    typingLabel.textContent = text;
     if (active) {
       statusDot.className = 'status-dot typing';
-      statusText.textContent = label;
-    } else if (isPlayingAudio) {
-      statusDot.className = 'status-dot speaking';
-      statusText.textContent = 'Hablando contigo...';
+      miniStatusDot.className = 'mini-status-dot typing';
+      statusText.textContent = text;
     } else {
       statusDot.className = 'status-dot';
+      miniStatusDot.className = 'mini-status-dot';
       statusText.textContent = getActiveChar().emotions[currentEmotion]?.statusText || 'En línea';
     }
   }
 
   function setSpeakingUI(active) {
     characterStage.classList.toggle('is-speaking', active);
-    stopAudioBtn.style.display = active && settings.voiceProvider !== 'sans' ? 'inline-flex' : 'none';
-    voiceLabel.textContent = active ? 'Hablando...' : getVoiceStatusText();
     if (active) {
       statusDot.className = 'status-dot speaking';
-      statusText.textContent = 'Hablando contigo...';
+      miniStatusDot.className = 'mini-status-dot speaking';
     } else if (!isGenerating && !isBursting) {
       statusDot.className = 'status-dot';
-      statusText.textContent = getActiveChar().emotions[currentEmotion]?.statusText || 'En línea';
+      miniStatusDot.className = 'mini-status-dot';
     }
   }
 
@@ -1076,22 +938,6 @@
         pTag.textContent = 'espontáneo';
         meta.appendChild(pTag);
       }
-
-      const replayBtn = document.createElement('button');
-      replayBtn.className = 'replay-voice-btn';
-      replayBtn.title = 'Reproducir voz / animación';
-      replayBtn.textContent = '🔊';
-      replayBtn.addEventListener('click', () => {
-        stopAudio();
-        if (settings.voiceProvider === 'sans') {
-          typewriteBubble(textNode, msg.text, msg.emotion || 'neutral', generationToken, true);
-        } else if (settings.voiceProvider === 'none') {
-          typewriteBubble(textNode, msg.text, msg.emotion || 'neutral', generationToken, false);
-        } else {
-          enqueueSpeech(msg.text, msg.emotion || 'neutral', true);
-        }
-      });
-      meta.appendChild(replayBtn);
     }
 
     bubble.appendChild(meta);
@@ -1120,182 +966,6 @@
 
   function scrollToBottom() {
     messagesContainer.scrollTop = messagesContainer.scrollHeight;
-  }
-
-  // ================= MULTI-ENGINE TTS =================
-  function cleanTextForSpeech(text) {
-    return text
-      .replace(/\[(shake|wave|blush|whisper|glow|glitch)\]/gi, '')
-      .replace(/\[\/(shake|wave|blush|whisper|glow|glitch)\]/gi, '')
-      .replace(/\*[^*]+\*/g, ' ')
-      .replace(/https?:\/\/\S+/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  function populateBrowserVoices() {
-    if (!('speechSynthesis' in window)) return;
-    const voices = window.speechSynthesis.getVoices();
-    if (!voices.length) return;
-
-    const sorted = [...voices].sort((a, b) => {
-      const aEs = /^es/i.test(a.lang) ? 0 : 1;
-      const bEs = /^es/i.test(b.lang) ? 0 : 1;
-      if (aEs !== bEs) return aEs - bEs;
-      const aNeural = /natural|online|dalia|elvira|elena|sabina|paloma|salome|larissa/i.test(a.name) ? 0 : 1;
-      const bNeural = /natural|online|dalia|elvira|elena|sabina|paloma|salome|larissa/i.test(b.name) ? 0 : 1;
-      return aNeural - bNeural;
-    });
-
-    browserVoiceUriSelect.innerHTML = '';
-    for (const v of sorted) {
-      const opt = document.createElement('option');
-      opt.value = v.voiceURI;
-      opt.textContent = `${v.name} (${v.lang})`;
-      browserVoiceUriSelect.appendChild(opt);
-    }
-
-    if (settings.browserVoiceUri && sorted.some((v) => v.voiceURI === settings.browserVoiceUri)) {
-      browserVoiceUriSelect.value = settings.browserVoiceUri;
-    } else {
-      const preferred = sorted.find((v) => /^es/i.test(v.lang) && /dalia|elvira|elena|sabina|helena|laura|paulina|monica|natural|female/i.test(v.name))
-        || sorted.find((v) => /^es/i.test(v.lang))
-        || sorted[0];
-      if (preferred) {
-        settings.browserVoiceUri = preferred.voiceURI;
-        browserVoiceUriSelect.value = preferred.voiceURI;
-      }
-    }
-  }
-
-  if ('speechSynthesis' in window) {
-    populateBrowserVoices();
-    window.speechSynthesis.onvoiceschanged = populateBrowserVoices;
-  }
-
-  function speakWithBrowser(text, overrideUri = null, overridePitch = null) {
-    return new Promise((resolve) => {
-      if (!('speechSynthesis' in window)) {
-        resolve();
-        return;
-      }
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'es-MX';
-      utter.pitch = Number(overridePitch ?? settings.browserPitch) || 1.15;
-      utter.rate = 1.04;
-
-      const voices = window.speechSynthesis.getVoices();
-      const targetUri = overrideUri ?? settings.browserVoiceUri;
-      const chosen = voices.find((v) => v.voiceURI === targetUri)
-        || voices.find((v) => /^es/i.test(v.lang) && /dalia|elvira|elena|sabina|helena|laura|paulina|natural/i.test(v.name))
-        || voices.find((v) => /^es/i.test(v.lang));
-      if (chosen) utter.voice = chosen;
-
-      utter.onstart = () => setSpeakingUI(true);
-      utter.onend = () => resolve();
-      utter.onerror = () => resolve();
-      window.speechSynthesis.speak(utter);
-    });
-  }
-
-  function enqueueSpeech(text, emotion = 'neutral', force = false) {
-    if (settings.voiceProvider === 'none' || settings.voiceProvider === 'sans') return;
-    const clean = cleanTextForSpeech(text);
-    if (!clean) return;
-
-    if (settings.voiceProvider === 'gemini' && !settings.geminiApiKey) return;
-    if (settings.voiceProvider === 'fish' && !settings.fishApiKey) {
-      if (force) showToast('Fish Audio no tiene API Key configurada.', true);
-      return;
-    }
-
-    audioQueue.push({ text: clean, emotion });
-    if (!isPlayingAudio) playNextAudio();
-  }
-
-  async function playBlobAudio(blob) {
-    const url = URL.createObjectURL(blob);
-    await new Promise((resolve) => {
-      const audio = new Audio(url);
-      currentAudioEl = audio;
-      setSpeakingUI(true);
-      const cleanup = () => {
-        URL.revokeObjectURL(url);
-        if (currentAudioEl === audio) currentAudioEl = null;
-        resolve();
-      };
-      audio.onended = cleanup;
-      audio.onerror = cleanup;
-      audio.play().catch(cleanup);
-    });
-  }
-
-  async function playNextAudio() {
-    if (audioQueue.length === 0) {
-      isPlayingAudio = false;
-      setSpeakingUI(false);
-      return;
-    }
-
-    isPlayingAudio = true;
-    const item = audioQueue.shift();
-
-    try {
-      if (settings.voiceProvider === 'browser') {
-        await speakWithBrowser(item.text);
-      } else if (settings.voiceProvider === 'gemini') {
-        voiceLabel.textContent = 'Generando voz IA...';
-        const resp = await fetch('/api/tts-gemini', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            apiKey: settings.geminiApiKey,
-            voiceName: settings.geminiVoiceName || 'Leda',
-            text: item.text,
-            emotion: item.emotion,
-          }),
-        });
-        if (!resp.ok) {
-          await speakWithBrowser(item.text);
-        } else {
-          await playBlobAudio(await resp.blob());
-        }
-      } else if (settings.voiceProvider === 'fish') {
-        voiceLabel.textContent = 'Generando Fish Audio...';
-        const resp = await fetch('/api/tts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            apiKey: settings.fishApiKey,
-            voiceId: settings.fishVoiceId,
-            model: settings.fishModel || 's3-pro',
-            text: item.text,
-          }),
-        });
-        if (!resp.ok) {
-          const errData = await resp.json().catch(() => ({}));
-          throw new Error(errData.error || `Error Fish Audio (${resp.status})`);
-        }
-        await playBlobAudio(await resp.blob());
-      }
-    } catch (err) {
-      console.error('TTS error:', err);
-      showToast(`Voz: ${err.message}`, true);
-    }
-
-    playNextAudio();
-  }
-
-  function stopAudio() {
-    audioQueue = [];
-    if (currentAudioEl) {
-      currentAudioEl.pause();
-      currentAudioEl = null;
-    }
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    isPlayingAudio = false;
-    setSpeakingUI(false);
   }
 
   // ================= GEMINI + FLUID ENGINE =================
@@ -1341,7 +1011,7 @@
     return merged;
   }
 
-  function parseMequotResponse(rawText) {
+  function parseCharacterResponse(rawText) {
     const cleaned = rawText
       .trim()
       .replace(/^```json\s*/i, '')
@@ -1349,17 +1019,19 @@
       .replace(/```$/i, '')
       .trim();
 
+    const maxBubbles = settings.replyLength === 'short' ? 2 : settings.replyLength === 'detailed' ? 4 : 3;
+
     try {
       const parsed = JSON.parse(cleaned);
       if (parsed && Array.isArray(parsed.messages) && parsed.messages.length > 0) {
         return {
           messages: parsed.messages
             .filter((m) => m && typeof m.text === 'string' && m.text.trim())
-            .slice(0, 4)
+            .slice(0, maxBubbles)
             .map((m) => ({
               text: m.text.trim(),
               emotion: getActiveChar().emotions[m.emotion] ? m.emotion : 'neutral',
-              delay_ms: Math.min(1100, Math.max(220, Number(m.delay_ms) || 500)),
+              delay_ms: Math.min(1000, Math.max(200, Number(m.delay_ms) || 480)),
               speak: m.speak !== false,
             })),
           affection_delta: Math.max(-5, Math.min(6, Number(parsed.affection_delta) || 0)),
@@ -1372,12 +1044,12 @@
       // Fallback
     }
 
-    const fallbackLines = cleaned.split(/\n+/).map((s) => s.trim()).filter(Boolean).slice(0, 3);
+    const fallbackLines = cleaned.split(/\n+/).map((s) => s.trim()).filter(Boolean).slice(0, maxBubbles);
     return {
       messages: (fallbackLines.length ? fallbackLines : ['ehh... perdón, me distraje un segundo']).map((line) => ({
         text: line,
         emotion: currentEmotion || 'neutral',
-        delay_ms: 420,
+        delay_ms: 400,
         speak: true,
       })),
       affection_delta: 0,
@@ -1391,12 +1063,12 @@
     return new Promise((r) => setTimeout(r, ms));
   }
 
-  async function requestMequotTurn({ isProactive = false, customPrompt = null } = {}) {
-    if (!settings.geminiApiKey) {
+  async function requestCharacterTurn({ isProactive = false, customPrompt = null } = {}) {
+    if (!hasUsableApiKey()) {
       updateControlsUI();
       if (!isProactive) {
-        showToast('Primero agrega tu API Key de Google Gemini en Configuración.', true);
-        openSettings();
+        showToast('Agrega tu API Key de Google Gemini en ⚙️ Ajustes → APIs', true);
+        openSettings('tabApis');
       }
       return;
     }
@@ -1409,11 +1081,12 @@
     const myToken = ++generationToken;
     clearProactiveTimer();
     isGenerating = true;
-    setTypingUI(true, isProactive ? 'Mequot quiere decirte algo...' : 'Mequot está escribiendo...');
+    const charName = getActiveChar().name;
+    setTypingUI(true, isProactive ? `${charName} quiere decirte algo...` : `${charName} está escribiendo...`);
 
     try {
       const extraPrompt = customPrompt || (isProactive
-        ? `[INICIATIVA PROPIA] El usuario lleva un rato sin escribir (${unansweredProactiveCount === 0 ? 'primer toque espontáneo' : 'segundo toque, sé breve y linda'}). Escribe algo natural por tu cuenta sin mencionar este aviso.`
+        ? `[INICIATIVA PROPIA] El usuario lleva un rato sin escribir (${unansweredProactiveCount === 0 ? 'primer toque espontáneo' : 'segundo toque breve'}). Escribe algo natural por tu cuenta sin mencionar este aviso.`
         : null);
 
       const contents = buildGeminiContents(extraPrompt);
@@ -1424,11 +1097,12 @@
         signal: abortCtrl.signal,
         body: JSON.stringify({
           apiKey: settings.geminiApiKey,
+          backupApiKey: settings.geminiBackupApiKey,
           model: getActiveGeminiModel(),
           systemInstruction: buildDynamicSystemPrompt(),
           contents,
           generationConfig: {
-            temperature: 0.96,
+            temperature: 0.95,
             topP: 0.95,
             responseMimeType: 'application/json',
           },
@@ -1443,7 +1117,7 @@
       const rawText = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
       if (!rawText) throw new Error('Gemini devolvió una respuesta vacía.');
 
-      const plan = parseMequotResponse(rawText);
+      const plan = parseCharacterResponse(rawText);
       if (plan.affection_delta) adjustAffection(plan.affection_delta);
       if (plan.memory_note) addMemoryNote(plan.memory_note);
 
@@ -1458,11 +1132,11 @@
         }
 
         const bubble = plan.messages[i];
-        setTypingUI(true, 'Mequot está escribiendo...');
+        setTypingUI(true);
 
         const computedDelay = i === 0
-          ? 160
-          : Math.min(720, Math.max(260, Math.round(bubble.delay_ms * 0.45)));
+          ? 140
+          : Math.min(680, Math.max(240, Math.round(bubble.delay_ms * 0.45)));
 
         await sleep(computedDelay);
 
@@ -1473,7 +1147,7 @@
         }
 
         setEmotion(bubble.emotion);
-        const animateTyping = settings.voiceProvider === 'sans' || settings.voiceProvider === 'none';
+        const animateTyping = Number(settings.textSpeedMs) > 0;
         const { textNode } = addMessageToHistory(
           'assistant',
           bubble.text,
@@ -1482,17 +1156,11 @@
           animateTyping
         );
 
-        if (animateTyping) {
-          setTypingUI(false);
-          const withSound = settings.voiceProvider === 'sans' && bubble.speak;
-          await typewriteBubble(textNode, bubble.text, bubble.emotion, myToken, withSound);
-        } else if (bubble.speak) {
-          enqueueSpeech(bubble.text, bubble.emotion);
-        }
+        setTypingUI(false);
+        await typewriteBubble(textNode, bubble.text, bubble.emotion, myToken, bubble.speak);
 
         if (i < plan.messages.length - 1) {
-          setTypingUI(false);
-          await sleep(160);
+          await sleep(140);
         }
       }
 
@@ -1515,11 +1183,10 @@
       setTypingUI(false);
 
       const errMsg = err.name === 'AbortError'
-        ? 'Gemini tardó demasiado en responder (timeout). Verifica tu modelo en Configuración.'
+        ? 'Gemini tardó demasiado en responder. Revisa tu conexión o modelo en Ajustes.'
         : err.message;
 
-      console.error('Chat error:', err);
-      showToast(`Error: ${errMsg}`, true);
+      showToast(errMsg, true);
       if (!isProactive) showSystemErrorInChat(errMsg);
     } finally {
       if (activeChatAbort === abortCtrl) activeChatAbort = null;
@@ -1528,7 +1195,7 @@
 
   function scheduleProactiveMessage(seconds) {
     clearProactiveTimer();
-    if (!settings.proactiveEnabled || !settings.geminiApiKey) return;
+    if (!settings.proactiveEnabled || !hasUsableApiKey()) return;
 
     const baseSec = Math.max(20, Number(seconds) || settings.proactiveSeconds);
     const jitter = Math.floor(Math.random() * 10) - 3;
@@ -1539,8 +1206,8 @@
         scheduleProactiveMessage(20);
         return;
       }
-      if (Math.random() < 0.25) triggerDieOfDeathEvent();
-      else requestMequotTurn({ isProactive: true });
+      if (settings.worldEventsEnabled && Math.random() < 0.22) triggerWorldEvent();
+      else requestCharacterTurn({ isProactive: true });
     }, delayMs);
   }
 
@@ -1551,121 +1218,162 @@
     }
   }
 
-  // ================= DIRECTOR / HACKS UI =================
-  function buildDirectorUI() {
+  // ================= MULTI-CHAT MANAGEMENT =================
+  function cancelOngoingActivity() {
+    generationToken++;
+    skipCurrentTypewriter = true;
+    if (activeChatAbort) activeChatAbort.abort();
+    clearProactiveTimer();
+    isGenerating = false;
+    isBursting = false;
+    setTypingUI(false);
+    setSpeakingUI(false);
+    unansweredProactiveCount = 0;
+  }
+
+  function createNewChat() {
+    cancelOngoingActivity();
     const char = getActiveChar();
-    const presets = char.personalityPresets || {};
-    if (!presets[settings.personalityPreset]) settings.personalityPreset = 'canon';
-
-    personalityPresetsEl.innerHTML = '';
-    for (const [key, info] of Object.entries(presets)) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `preset-pill${settings.personalityPreset === key ? ' active' : ''}`;
-      btn.textContent = info.label;
-      btn.addEventListener('click', () => {
-        settings.personalityPreset = key;
-        saveSettingsToStorage();
-        buildDirectorUI();
-        showToast(`Personalidad cambiada a: ${info.label}`);
-      });
-      personalityPresetsEl.appendChild(btn);
-    }
-
-    directorIdeaChipsEl.innerHTML = '';
-    for (const idea of (char.directorIdeas || [])) {
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'idea-chip';
-      chip.textContent = idea.label;
-      chip.addEventListener('click', () => {
-        secretIdeaInput.value = idea.prompt;
-        secretIdeaInput.focus();
-      });
-      directorIdeaChipsEl.appendChild(chip);
-    }
-
-    customHackInput.value = settings.customHack || '';
-    storySummaryInput.value = bond.storySummary || '';
+    const newId = `chat_${char.id}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+    const newChat = {
+      id: newId,
+      charId: char.id,
+      title: `Chat nuevo (${char.name})`,
+      updatedAt: Date.now(),
+      affection: 18,
+      memories: [],
+      storySummary: '',
+      summarizedUpTo: 0,
+      messages: [],
+    };
+    chatsState.chats.unshift(newChat);
+    chatsState.activeId = newId;
+    history = newChat.messages;
+    syncBondFromActiveChat();
+    updateAffectionUI();
     renderMemoriesUI();
-    updateQueuedIdeaUI();
+    if (storySummaryInput) storySummaryInput.value = '';
+    localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(chatsState.chats));
+    localStorage.setItem(STORAGE_KEYS.ACTIVE_CHAT, newId);
+    messagesContainer.innerHTML = '';
+    setEmotion(char.defaultEmotion || 'neutral');
+    seedWelcomeMessage();
+    closeChatsModal();
+    showToast(`✨ Nuevo chat limpio con ${char.name}`);
   }
 
-  function updateQueuedIdeaUI() {
-    if (queuedSecretIdea) {
-      queuedIdeaBanner.style.display = 'block';
-      queuedIdeaBanner.textContent = `📌 Idea en cola para el próximo mensaje: "${queuedSecretIdea}"`;
-    } else {
-      queuedIdeaBanner.style.display = 'none';
-    }
-  }
-
-  function openDirector() {
-    buildDirectorUI();
-    directorModal.classList.add('open');
-    directorModal.setAttribute('aria-hidden', 'false');
-  }
-
-  function closeDirector() {
-    directorModal.classList.remove('open');
-    directorModal.setAttribute('aria-hidden', 'true');
-  }
-
-  injectNowBtn.addEventListener('click', () => {
-    const idea = secretIdeaInput.value.trim();
-    if (!idea) {
-      showToast('Escribe o elige una idea secreta primero.', true);
+  function switchToChat(chatId) {
+    if (chatId === chatsState.activeId) {
+      closeChatsModal();
       return;
     }
-    settings.customHack = customHackInput.value.trim();
-    saveSettingsToStorage();
-    secretIdeaInput.value = '';
-    closeDirector();
-    ensureAudioCtx();
-    showToast('🎬 Idea inyectada en secreto...');
-    requestMequotTurn({
-      isProactive: true,
-      customPrompt: `[DIRECTOR — IDEA SECRETA INMEDIATA]: ${idea} (Actúa esto ahora mismo de forma natural sin mencionar al director).`,
-    });
-  });
+    cancelOngoingActivity();
+    chatsState.activeId = chatId;
+    localStorage.setItem(STORAGE_KEYS.ACTIVE_CHAT, chatId);
+    const active = getActiveChat();
+    history = active.messages;
+    syncBondFromActiveChat();
+    updateAffectionUI();
+    renderMemoriesUI();
+    if (storySummaryInput) storySummaryInput.value = bond.storySummary || '';
+    messagesContainer.innerHTML = '';
+    seedWelcomeMessage();
+    closeChatsModal();
+    showToast('💬 Chat cargado');
+  }
 
-  queueIdeaBtn.addEventListener('click', () => {
-    const idea = secretIdeaInput.value.trim();
-    if (!idea) {
-      showToast('Escribe o elige una idea secreta primero.', true);
-      return;
+  function deleteChatById(chatId) {
+    const idx = chatsState.chats.findIndex((c) => c.id === chatId);
+    if (idx === -1) return;
+
+    const wasActive = chatId === chatsState.activeId;
+    chatsState.chats.splice(idx, 1);
+
+    const charChats = getChatsForActiveChar();
+    if (charChats.length === 0) {
+      const char = getActiveChar();
+      const freshId = `chat_${char.id}_${Date.now()}`;
+      chatsState.chats.unshift({
+        id: freshId,
+        charId: char.id,
+        title: `Chat con ${char.name}`,
+        updatedAt: Date.now(),
+        affection: 18,
+        memories: [],
+        storySummary: '',
+        summarizedUpTo: 0,
+        messages: [],
+      });
+      chatsState.activeId = freshId;
+    } else if (wasActive) {
+      chatsState.activeId = charChats[0].id;
     }
-    queuedSecretIdea = idea;
-    secretIdeaInput.value = '';
-    updateQueuedIdeaUI();
-    showToast('📌 Idea guardada para cuando le escribas');
-  });
 
-  addMemoryBtn.addEventListener('click', () => {
-    const txt = newMemoryInput.value.trim();
-    if (!txt) return;
-    addMemoryNote({ category: newMemoryCategory.value, text: txt });
-    newMemoryInput.value = '';
-    showToast('🧠 Recuerdo guardado');
-  });
+    localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(chatsState.chats));
+    localStorage.setItem(STORAGE_KEYS.ACTIVE_CHAT, chatsState.activeId);
 
-  newMemoryInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      addMemoryBtn.click();
+    if (wasActive) {
+      cancelOngoingActivity();
+      const active = getActiveChat();
+      history = active.messages;
+      syncBondFromActiveChat();
+      updateAffectionUI();
+      renderMemoriesUI();
+      if (storySummaryInput) storySummaryInput.value = bond.storySummary || '';
+      messagesContainer.innerHTML = '';
+      setEmotion(getActiveChar().defaultEmotion || 'neutral');
+      seedWelcomeMessage();
     }
-  });
+    renderChatsList();
+    showToast('🗑 Chat eliminado');
+  }
 
-  saveDirectorBtn.addEventListener('click', () => {
-    settings.customHack = customHackInput.value.trim();
-    bond.storySummary = storySummaryInput.value.trim();
-    saveSettingsToStorage();
-    saveBond();
-    closeDirector();
-    showToast('🎬 Hacks y memoria guardados');
-  });
+  function renderChatsList() {
+    chatsListEl.innerHTML = '';
+    for (const c of getChatsForActiveChar()) {
+      const item = document.createElement('div');
+      item.className = `chat-item${c.id === chatsState.activeId ? ' active' : ''}`;
 
-  // ================= INTERACTIONS & DIE OF DEATH EVENTS =================
+      const info = document.createElement('div');
+      info.className = 'chat-item-info';
+
+      const title = document.createElement('div');
+      title.className = 'chat-item-title';
+      title.textContent = c.title || 'Chat';
+
+      const meta = document.createElement('div');
+      meta.className = 'chat-item-meta';
+      const pct = typeof c.affection === 'number' ? c.affection : 18;
+      meta.textContent = `${c.messages.length} msgs · ${pct}% confianza · ${formatTime(c.updatedAt || Date.now())}`;
+
+      info.appendChild(title);
+      info.appendChild(meta);
+      info.addEventListener('click', () => switchToChat(c.id));
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'chat-item-del';
+      delBtn.type = 'button';
+      delBtn.textContent = '🗑';
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (confirm('¿Eliminar este chat?')) deleteChatById(c.id);
+      });
+
+      item.appendChild(info);
+      item.appendChild(delBtn);
+      chatsListEl.appendChild(item);
+    }
+  }
+
+  function openChatsModal() {
+    renderChatsList();
+    chatsModal.classList.add('open');
+  }
+  function closeChatsModal() {
+    chatsModal.classList.remove('open');
+  }
+
+  // ================= CHARACTER SWITCHING & INTERACTIONS =================
   function renderInteractButtons() {
     const char = getActiveChar();
     interactRow.innerHTML = '';
@@ -1675,10 +1383,97 @@
       btn.type = 'button';
       btn.title = act.title;
       btn.textContent = act.btn;
-      btn.addEventListener('click', () => triggerQuickAction(act.key));
+      btn.addEventListener('click', () => {
+        closeStageSheet();
+        triggerQuickAction(act.key);
+      });
       interactRow.appendChild(btn);
     }
+
+    // Also populate mobile quick tray!
+    quickTrayInner.innerHTML = '';
+    const otherChar = char.id === 'mequot' ? window.CHARACTERS.licorice : window.CHARACTERS.mequot;
+    if (otherChar) {
+      const swChip = document.createElement('button');
+      swChip.type = 'button';
+      swChip.className = 'tray-chip';
+      swChip.textContent = otherChar.id === 'licorice' ? '🪄 Ir con Licorice' : '🎀 Ir con Mequot';
+      swChip.addEventListener('click', () => switchCharacter(otherChar.id));
+      quickTrayInner.appendChild(swChip);
+    }
+
+    for (const act of (char.actions || [])) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'tray-chip';
+      chip.textContent = act.btn;
+      chip.addEventListener('click', () => triggerQuickAction(act.key));
+      quickTrayInner.appendChild(chip);
+    }
+
+    const nudgeChip = document.createElement('button');
+    nudgeChip.type = 'button';
+    nudgeChip.className = 'tray-chip';
+    nudgeChip.textContent = '💭 Que hable';
+    nudgeChip.addEventListener('click', () => {
+      if (!isGenerating && !isBursting) {
+        ensureAudioCtx();
+        requestCharacterTurn({ isProactive: true });
+      }
+    });
+    quickTrayInner.appendChild(nudgeChip);
+
+    const evChip = document.createElement('button');
+    evChip.type = 'button';
+    evChip.className = 'tray-chip';
+    evChip.textContent = '🎲 Evento';
+    evChip.addEventListener('click', triggerWorldEvent);
+    quickTrayInner.appendChild(evChip);
   }
+
+  function applyCharacterHeaderUI() {
+    const char = getActiveChar();
+    charNameHeading.textContent = char.name;
+    charBadge.textContent = char.badge;
+    chatTitleEl.textContent = char.name;
+    document.title = `${char.name} AI`;
+    messageInput.placeholder = `Mensaje para ${char.name}...`;
+
+    charSwitcher.querySelectorAll('.char-tab').forEach((tab) => {
+      tab.classList.toggle('active', tab.dataset.char === char.id);
+    });
+    renderInteractButtons();
+  }
+
+  function switchCharacter(charId) {
+    if (!window.CHARACTERS[charId] || settings.activeCharId === charId) return;
+    cancelOngoingActivity();
+    settings.activeCharId = charId;
+    settings.personalityPreset = 'canon';
+    saveSettingsToStorage();
+
+    const active = getActiveChat();
+    history = active.messages;
+    syncBondFromActiveChat();
+    applyCharacterHeaderUI();
+    updateControlsUI();
+    renderMemoriesUI();
+    if (storySummaryInput) storySummaryInput.value = bond.storySummary || '';
+
+    messagesContainer.innerHTML = '';
+    const char = getActiveChar();
+    currentImageSrc = char.defaultPortrait;
+    portraitImg.src = char.defaultPortrait;
+    miniAvatar.src = char.defaultPortrait;
+    setEmotion(char.defaultEmotion || 'neutral');
+    seedWelcomeMessage();
+    closeStageSheet();
+    showToast(`Cambiaste a ${char.name}`);
+  }
+
+  charSwitcher.querySelectorAll('.char-tab').forEach((tab) => {
+    tab.addEventListener('click', () => switchCharacter(tab.dataset.char));
+  });
 
   function triggerQuickAction(actionKey) {
     const action = (getActiveChar().actions || []).find((a) => a.key === actionKey);
@@ -1686,64 +1481,60 @@
 
     ensureAudioCtx();
     portraitWrap.classList.add('squish');
-    setTimeout(() => portraitWrap.classList.remove('squish'), 220);
+    setTimeout(() => portraitWrap.classList.remove('squish'), 200);
     spawnParticles(currentEmotion, 5, action.particles);
 
-    if (settings.voiceProvider === 'sans') {
+    if (settings.sansEnabled) {
       playSansBlip(actionKey === 'sword' || actionKey === 'diary' ? 'scared' : 'happy');
     }
 
     if (isGenerating || isBursting) return;
     showEventBannerInChat(action.label, false);
-    requestMequotTurn({ isProactive: false, customPrompt: action.prompt });
+    requestCharacterTurn({ isProactive: false, customPrompt: action.prompt });
   }
 
-  function triggerDieOfDeathEvent() {
+  function triggerWorldEvent() {
     const events = getActiveChar().events || [];
     if (!events.length) return;
     const ev = events[Math.floor(Math.random() * events.length)];
 
+    closeStageSheet();
     ensureAudioCtx();
     triggerWorldFx(ev.fx);
     setEmotion(ev.emotion);
     showEventBannerInChat(ev.banner, true);
 
     if (!isGenerating && !isBursting) {
-      requestMequotTurn({ isProactive: true, customPrompt: ev.prompt });
+      requestCharacterTurn({ isProactive: true, customPrompt: ev.prompt });
     }
   }
 
   portraitWrap.addEventListener('mousemove', (e) => {
+    if (window.innerWidth <= 860) return;
     const rect = portraitWrap.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width;
     const y = (e.clientY - rect.top) / rect.height;
-    const rotY = (x - 0.5) * 14;
-    const rotX = (0.5 - y) * 14;
-    portraitWrap.style.transform = `perspective(650px) rotateX(${rotX}deg) rotateY(${rotY}deg) scale(1.02)`;
+    portraitWrap.style.transform = `perspective(650px) rotateX(${(0.5 - y) * 12}deg) rotateY(${(x - 0.5) * 12}deg) scale(1.02)`;
     portraitSheen.style.setProperty('--mx', `${Math.round(x * 100)}%`);
     portraitSheen.style.setProperty('--my', `${Math.round(y * 100)}%`);
   });
-
-  portraitWrap.addEventListener('mouseleave', () => {
-    portraitWrap.style.transform = '';
-  });
+  portraitWrap.addEventListener('mouseleave', () => { portraitWrap.style.transform = ''; });
 
   portraitWrap.addEventListener('click', () => {
     ensureAudioCtx();
     portraitWrap.classList.add('squish');
     setTimeout(() => portraitWrap.classList.remove('squish'), 200);
-    spawnParticles('happy', 4, getActiveChar().particles?.happy || ['✨']);
-    if (settings.voiceProvider === 'sans') playSansBlip('happy');
+    spawnParticles('happy', 4);
+    if (settings.sansEnabled) playSansBlip('happy');
 
     const now = Date.now();
     const firstAction = (getActiveChar().actions || [])[0];
-    if (firstAction && now - lastPetReactionTime > 7000 && !isGenerating && !isBursting && settings.geminiApiKey) {
+    if (firstAction && now - lastPetReactionTime > 7000 && !isGenerating && !isBursting && hasUsableApiKey()) {
       lastPetReactionTime = now;
+      closeStageSheet();
       triggerQuickAction(firstAction.key);
     }
   });
-
-  // Remove old static interact-btn listener (handled dynamically by renderInteractButtons)
 
   // ================= USER SENDING =================
   function handleUserSend() {
@@ -1774,117 +1565,175 @@
   function scheduleDebouncedReply() {
     if (debounceTimer) clearTimeout(debounceTimer);
     const waitMs = Number(settings.debounceMs) || 900;
-    bufferHint.textContent = 'Leyendo... (puedes mandar otro mensaje seguido si quieres)';
+    bufferHint.textContent = 'Leyendo... (puedes mandar otro mensaje seguido)';
 
     debounceTimer = setTimeout(() => {
       debounceTimer = null;
       bufferHint.textContent = '';
       if (pendingUserMessages.length > 0) {
         pendingUserMessages = [];
-        requestMequotTurn({ isProactive: false });
+        requestCharacterTurn({ isProactive: false });
       }
     }, waitMs);
   }
 
   function autoResizeTextarea() {
     messageInput.style.height = 'auto';
-    messageInput.style.height = `${Math.min(130, messageInput.scrollHeight)}px`;
+    messageInput.style.height = `${Math.min(120, messageInput.scrollHeight)}px`;
   }
 
-  // ================= MICROPHONE =================
-  function toggleMicrophone() {
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      showToast('Tu navegador no soporta reconocimiento de voz.', true);
+  // ================= DIRECTOR / PERSONALITY =================
+  function buildDirectorUI() {
+    const char = getActiveChar();
+    const presets = char.personalityPresets || {};
+    if (!presets[settings.personalityPreset]) settings.personalityPreset = 'canon';
+
+    personalityPresetsEl.innerHTML = '';
+    for (const [key, info] of Object.entries(presets)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `preset-pill${settings.personalityPreset === key ? ' active' : ''}`;
+      btn.textContent = info.label;
+      btn.addEventListener('click', () => {
+        settings.personalityPreset = key;
+        saveSettingsToStorage();
+        buildDirectorUI();
+        showToast(`Actitud: ${info.label}`);
+      });
+      personalityPresetsEl.appendChild(btn);
+    }
+
+    directorIdeaChipsEl.innerHTML = '';
+    for (const idea of (char.directorIdeas || [])) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'idea-chip';
+      chip.textContent = idea.label;
+      chip.addEventListener('click', () => {
+        secretIdeaInput.value = idea.prompt;
+        secretIdeaInput.focus();
+      });
+      directorIdeaChipsEl.appendChild(chip);
+    }
+
+    customHackInput.value = settings.customHack || '';
+    storySummaryInput.value = bond.storySummary || '';
+    renderMemoriesUI();
+    updateQueuedIdeaUI();
+  }
+
+  function updateQueuedIdeaUI() {
+    if (queuedSecretIdea) {
+      queuedIdeaBanner.style.display = 'block';
+      queuedIdeaBanner.textContent = `📌 Para el siguiente turno: "${queuedSecretIdea}"`;
+    } else {
+      queuedIdeaBanner.style.display = 'none';
+    }
+  }
+
+  function openDirector() {
+    buildDirectorUI();
+    directorModal.classList.add('open');
+  }
+  function closeDirector() {
+    directorModal.classList.remove('open');
+  }
+
+  injectNowBtn.addEventListener('click', () => {
+    const idea = secretIdeaInput.value.trim();
+    if (!idea) {
+      showToast('Elige o escribe una idea primero.', true);
       return;
     }
-    if (isRecording && recognition) {
-      recognition.stop();
-      return;
+    settings.customHack = customHackInput.value.trim();
+    saveSettingsToStorage();
+    secretIdeaInput.value = '';
+    closeDirector();
+    ensureAudioCtx();
+    requestCharacterTurn({
+      isProactive: true,
+      customPrompt: `[DIRECTOR — IDEA SECRETA INMEDIATA]: ${idea} (Actúa esto ahora mismo con naturalidad sin mencionar al director).`,
+    });
+  });
+
+  queueIdeaBtn.addEventListener('click', () => {
+    const idea = secretIdeaInput.value.trim();
+    if (!idea) return;
+    queuedSecretIdea = idea;
+    secretIdeaInput.value = '';
+    updateQueuedIdeaUI();
+    showToast('📌 Idea lista para tu próximo mensaje');
+  });
+
+  addMemoryBtn.addEventListener('click', () => {
+    const txt = newMemoryInput.value.trim();
+    if (!txt) return;
+    addMemoryNote({ category: newMemoryCategory.value, text: txt });
+    newMemoryInput.value = '';
+    showToast('🧠 Recuerdo añadido');
+  });
+
+  newMemoryInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addMemoryBtn.click();
     }
+  });
 
-    recognition = new SpeechRec();
-    recognition.lang = 'es-MX';
-    recognition.interimResults = true;
-    recognition.continuous = false;
-    let finalTranscript = '';
+  saveDirectorBtn.addEventListener('click', () => {
+    settings.customHack = customHackInput.value.trim();
+    bond.storySummary = storySummaryInput.value.trim();
+    saveSettingsToStorage();
+    saveBond();
+    closeDirector();
+    showToast('🎬 Cambios guardados');
+  });
 
-    recognition.onstart = () => {
-      isRecording = true;
-      micBtn.classList.add('recording');
-      bufferHint.textContent = '🎙️ Escuchando... habla con Mequot';
-    };
-    recognition.onresult = (event) => {
-      let interim = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const res = event.results[i];
-        if (res.isFinal) finalTranscript += res[0].transcript;
-        else interim += res[0].transcript;
-      }
-      messageInput.value = (finalTranscript + interim).trim();
-      autoResizeTextarea();
-    };
-    recognition.onerror = (event) => showToast(`Micrófono: ${event.error}`, true);
-    recognition.onend = () => {
-      isRecording = false;
-      micBtn.classList.remove('recording');
-      bufferHint.textContent = '';
-      if (messageInput.value.trim()) handleUserSend();
-    };
-    recognition.start();
+  // ================= SETTINGS MODAL & TABS =================
+  function switchSettingsTab(tabId) {
+    settingsTabs.querySelectorAll('.stab').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tab === tabId);
+    });
+    document.querySelectorAll('.tab-pane').forEach((p) => {
+      p.classList.toggle('active', p.id === tabId);
+    });
   }
 
-  // ================= SETTINGS UI =================
-  function syncVoicePanels() {
-    const p = voiceProviderSelect.value;
-    sansVoiceOptions.style.display = p === 'sans' ? 'flex' : 'none';
-    geminiVoiceOptions.style.display = p === 'gemini' ? 'flex' : 'none';
-    browserVoiceOptions.style.display = p === 'browser' ? 'flex' : 'none';
-    fishVoiceOptions.style.display = p === 'fish' ? 'flex' : 'none';
-  }
+  settingsTabs.querySelectorAll('.stab').forEach((btn) => {
+    btn.addEventListener('click', () => switchSettingsTab(btn.dataset.tab));
+  });
 
   function updateControlsUI() {
-    apiBanner.classList.toggle('visible', !settings.geminiApiKey);
-    toggleProactiveBtn.classList.toggle('active', settings.proactiveEnabled);
-    toggleProactiveBtn.textContent = settings.proactiveEnabled ? '💭 Espontánea' : '💤 Callada';
-
-    const modeMap = {
-      sans: { label: '💀 Modo Sans', active: true },
-      none: { label: '🔇 Sin Voz', active: false },
-      gemini: { label: '✨ Voz Gemini', active: true },
-      browser: { label: '🌐 Voz Gratis', active: true },
-      fish: { label: '🐟 Fish Audio', active: true },
-    };
-    const m = modeMap[settings.voiceProvider] || modeMap.sans;
-    cycleVoiceModeBtn.textContent = m.label;
-    cycleVoiceModeBtn.classList.toggle('active', m.active);
-    voiceLabel.textContent = getVoiceStatusText();
+    apiBanner.classList.toggle('visible', !hasUsableApiKey());
+    toggleSansBtn.classList.toggle('active', settings.sansEnabled);
+    toggleSansBtn.textContent = settings.sansEnabled ? '💀 Sonido Sans ON' : '🔇 Silencio';
+    serverKeyNotice.style.display = serverKeyCount > 0 ? 'block' : 'none';
     updateAffectionUI();
   }
 
-  function cycleQuickVoiceMode() {
-    const order = ['sans', 'none', 'gemini', 'browser'];
-    const idx = order.indexOf(settings.voiceProvider);
-    settings.voiceProvider = order[(idx + 1) % order.length];
-    stopAudio();
-    saveSettingsToStorage();
-    updateControlsUI();
+  function openSettings(defaultTab = 'tabGeneral') {
+    userNicknameInput.value = settings.userNickname || '';
+    themeSelect.value = settings.theme || 'gothic';
+    fontSizeSelect.value = settings.fontSize || 'normal';
 
-    if (settings.voiceProvider === 'sans') {
-      ensureAudioCtx();
-      playSansBlip('happy');
-      showToast('💀 Modo Sans activado (blips retro letra por letra)');
-    } else if (settings.voiceProvider === 'none') {
-      showToast('🔇 Modo Sin Voz activado');
-    } else if (settings.voiceProvider === 'gemini') {
-      showToast('✨ Voz IA de Gemini activada');
-    } else {
-      showToast('🌐 Voz gratuita del navegador activada');
-    }
-  }
+    sansEnabledCheck.checked = settings.sansEnabled !== false;
+    sansStyleSelect.value = settings.sansStyle || 'auto';
+    sansVolumeRange.value = settings.sansVolume ?? 70;
+    sansVolumeValue.textContent = `${sansVolumeRange.value}%`;
+    textSpeedRange.value = settings.textSpeedMs ?? 18;
+    textSpeedValue.textContent = describeSpeed(Number(textSpeedRange.value));
 
-  function openSettings() {
-    geminiApiKeyInput.value = settings.geminiApiKey;
+    replyLengthSelect.value = settings.replyLength || 'normal';
+    debounceRange.value = settings.debounceMs || 900;
+    debounceValue.textContent = `${(Number(debounceRange.value) / 1000).toFixed(1)}s`;
+    proactiveEnabledCheck.checked = settings.proactiveEnabled !== false;
+    proactiveRange.value = settings.proactiveSeconds || 45;
+    proactiveValue.textContent = `${proactiveRange.value}s`;
+    worldEventsCheck.checked = settings.worldEventsEnabled !== false;
+
+    geminiApiKeyInput.value = settings.geminiApiKey || '';
+    geminiBackupApiKeyInput.value = settings.geminiBackupApiKey || '';
+
     const hasOpt = [...geminiModelSelect.options].some((o) => o.value === settings.geminiModel);
     if (hasOpt) {
       geminiModelSelect.value = settings.geminiModel;
@@ -1896,68 +1745,54 @@
       geminiCustomModelInput.value = settings.geminiCustomModel;
     }
     customModelField.style.display = geminiModelSelect.value === 'custom' ? 'flex' : 'none';
-
-    voiceProviderSelect.value = settings.voiceProvider || 'sans';
-    sansStyleSelect.value = settings.sansStyle || 'cute';
-    geminiVoiceNameSelect.value = settings.geminiVoiceName || 'Leda';
-    populateBrowserVoices();
-    if (settings.browserVoiceUri) browserVoiceUriSelect.value = settings.browserVoiceUri;
-    browserPitchRange.value = settings.browserPitch || 1.15;
-    browserPitchValue.textContent = Number(browserPitchRange.value).toFixed(2);
-    fishApiKeyInput.value = settings.fishApiKey;
-    fishVoiceIdInput.value = settings.fishVoiceId;
-    fishModelSelect.value = settings.fishModel;
-    syncVoicePanels();
-
-    textSpeedRange.value = settings.textSpeedMs || 20;
-    textSpeedValue.textContent = describeSpeed(Number(textSpeedRange.value));
-    debounceRange.value = settings.debounceMs;
-    debounceValue.textContent = `${(settings.debounceMs / 1000).toFixed(1)}s`;
-    proactiveRange.value = settings.proactiveSeconds;
-    proactiveValue.textContent = `${settings.proactiveSeconds}s`;
-
+    serverKeyNotice.style.display = serverKeyCount > 0 ? 'block' : 'none';
     testGeminiStatus.textContent = '';
-    testVoiceStatus.textContent = '';
 
+    switchSettingsTab(typeof defaultTab === 'string' ? defaultTab : 'tabGeneral');
     settingsModal.classList.add('open');
-    settingsModal.setAttribute('aria-hidden', 'false');
   }
 
   function closeSettings() {
     settingsModal.classList.remove('open');
-    settingsModal.setAttribute('aria-hidden', 'true');
   }
 
   function saveSettingsFromModal() {
+    settings.userNickname = userNicknameInput.value.trim();
+    settings.theme = themeSelect.value;
+    settings.fontSize = fontSizeSelect.value;
+    settings.sansEnabled = sansEnabledCheck.checked;
+    settings.sansStyle = sansStyleSelect.value;
+    settings.sansVolume = Number(sansVolumeRange.value) || 70;
+    settings.textSpeedMs = Number(textSpeedRange.value);
+
+    settings.replyLength = replyLengthSelect.value;
+    settings.debounceMs = Number(debounceRange.value) || 900;
+    settings.proactiveEnabled = proactiveEnabledCheck.checked;
+    settings.proactiveSeconds = Number(proactiveRange.value) || 45;
+    settings.worldEventsEnabled = worldEventsCheck.checked;
+
     settings.geminiApiKey = geminiApiKeyInput.value.trim();
+    settings.geminiBackupApiKey = geminiBackupApiKeyInput.value.trim();
     settings.geminiModel = geminiModelSelect.value;
     settings.geminiCustomModel = geminiCustomModelInput.value.trim();
-    settings.voiceProvider = voiceProviderSelect.value;
-    settings.sansStyle = sansStyleSelect.value;
-    settings.geminiVoiceName = geminiVoiceNameSelect.value;
-    settings.browserVoiceUri = browserVoiceUriSelect.value;
-    settings.browserPitch = Number(browserPitchRange.value) || 1.15;
-    settings.fishApiKey = fishApiKeyInput.value.trim();
-    settings.fishVoiceId = fishVoiceIdInput.value.trim();
-    settings.fishModel = fishModelSelect.value;
-    settings.textSpeedMs = Number(textSpeedRange.value) || 20;
-    settings.debounceMs = Number(debounceRange.value) || 900;
-    settings.proactiveSeconds = Number(proactiveRange.value) || 40;
 
     saveSettingsToStorage();
     updateControlsUI();
     closeSettings();
-    showToast('Configuración guardada 🎀');
+    showToast('⚙️ Ajustes guardados');
 
-    if (settings.proactiveEnabled && settings.geminiApiKey && !proactiveTimer) {
+    if (settings.proactiveEnabled && hasUsableApiKey()) {
       scheduleProactiveMessage(settings.proactiveSeconds);
+    } else {
+      clearProactiveTimer();
     }
   }
 
   async function loadAvailableGeminiModels() {
     const apiKey = geminiApiKeyInput.value.trim();
-    if (!apiKey) {
-      testGeminiStatus.textContent = 'Pega tu Gemini API Key primero.';
+    const backupApiKey = geminiBackupApiKeyInput.value.trim();
+    if (!apiKey && !backupApiKey && serverKeyCount === 0) {
+      testGeminiStatus.textContent = 'Pega al menos una API Key primero.';
       return;
     }
     testGeminiStatus.textContent = 'Cargando modelos...';
@@ -1965,7 +1800,7 @@
       const resp = await fetch('/api/models', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ apiKey }),
+        body: JSON.stringify({ apiKey, backupApiKey }),
       });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error || `Error ${resp.status}`);
@@ -1981,7 +1816,7 @@
       }
       const customOpt = document.createElement('option');
       customOpt.value = 'custom';
-      customOpt.textContent = 'Otro (personalizado)...';
+      customOpt.textContent = 'Personalizado...';
       geminiModelSelect.appendChild(customOpt);
 
       const bestMatch = models.find((m) => m.id === 'gemini-2.5-flash')?.id
@@ -1989,7 +1824,7 @@
         || models[0].id;
       geminiModelSelect.value = bestMatch;
       customModelField.style.display = 'none';
-      testGeminiStatus.textContent = `✅ ${models.length} modelos cargados (${bestMatch})`;
+      testGeminiStatus.textContent = `✅ ${models.length} modelos listos (${bestMatch})`;
     } catch (err) {
       testGeminiStatus.textContent = `❌ ${err.message}`;
     }
@@ -1997,12 +1832,13 @@
 
   async function testGeminiConnection() {
     const apiKey = geminiApiKeyInput.value.trim();
+    const backupApiKey = geminiBackupApiKeyInput.value.trim();
     const model = geminiModelSelect.value === 'custom'
       ? geminiCustomModelInput.value.trim()
       : geminiModelSelect.value;
 
-    if (!apiKey) {
-      testGeminiStatus.textContent = 'Pega tu Gemini API Key primero.';
+    if (!apiKey && !backupApiKey && serverKeyCount === 0) {
+      testGeminiStatus.textContent = 'Pega tu API Key primero.';
       return;
     }
     testGeminiStatus.textContent = `Probando ${model}...`;
@@ -2013,6 +1849,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           apiKey,
+          backupApiKey,
           model,
           contents: [{ role: 'user', parts: [{ text: 'Responde solo con JSON: {"ok":true}' }] }],
           generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 32 },
@@ -2021,81 +1858,10 @@
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.error || `Error ${resp.status}`);
       const ms = Math.round(performance.now() - t0);
-      testGeminiStatus.textContent = `✅ ¡Conectado! (${ms}ms)`;
+      const whichKey = data._keyIndexUsed === 2 ? ' (usó API de Respaldo #2)' : '';
+      testGeminiStatus.textContent = `✅ ¡Conectado en ${ms}ms!${whichKey}`;
     } catch (err) {
       testGeminiStatus.textContent = `❌ ${err.message}`;
-    }
-  }
-
-  async function testSelectedVoice() {
-    const provider = voiceProviderSelect.value;
-    const sampleText = 'Ehh... ¡hola! Soy Mequot, por favor no me mates... aunque bueno, ya tengo una espada en el pecho.';
-
-    if (provider === 'none') {
-      testVoiceStatus.textContent = '🔇 Modo Sin Voz seleccionado (silencioso).';
-      return;
-    }
-    if (provider === 'sans') {
-      testVoiceStatus.textContent = '💀 Probando blips estilo Sans...';
-      ensureAudioCtx();
-      const chosenStyle = sansStyleSelect.value;
-      for (let i = 0; i < 12; i++) {
-        playSansBlip('happy', chosenStyle);
-        await sleep(68);
-      }
-      testVoiceStatus.textContent = '✅ ¡Sonido tipo Sans funcionando!';
-      return;
-    }
-
-    testVoiceStatus.textContent = 'Probando voz...';
-    try {
-      if (provider === 'browser') {
-        await speakWithBrowser(sampleText, browserVoiceUriSelect.value, browserPitchRange.value);
-        setSpeakingUI(false);
-        testVoiceStatus.textContent = '✅ ¡Voz del navegador funcionando!';
-        return;
-      }
-      if (provider === 'gemini') {
-        const apiKey = geminiApiKeyInput.value.trim();
-        if (!apiKey) {
-          testVoiceStatus.textContent = 'Pega tu Gemini API Key arriba primero.';
-          return;
-        }
-        const resp = await fetch('/api/tts-gemini', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ apiKey, voiceName: geminiVoiceNameSelect.value, text: sampleText, emotion: 'shy' }),
-        });
-        if (!resp.ok) {
-          const err = await resp.json().catch(() => ({}));
-          throw new Error(err.error || `Error ${resp.status}`);
-        }
-        await playBlobAudio(await resp.blob());
-        setSpeakingUI(false);
-        testVoiceStatus.textContent = '✅ ¡Voz IA de Gemini funcionando!';
-        return;
-      }
-
-      const apiKey = fishApiKeyInput.value.trim();
-      if (!apiKey) {
-        testVoiceStatus.textContent = 'Escribe tu Fish Audio API Key (o elige otro modo).';
-        return;
-      }
-      const resp = await fetch('/api/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ apiKey, voiceId: fishVoiceIdInput.value.trim(), model: fishModelSelect.value, text: sampleText }),
-      });
-      if (!resp.ok) {
-        const err = await resp.json().catch(() => ({}));
-        throw new Error(err.error || `Error ${resp.status}`);
-      }
-      await playBlobAudio(await resp.blob());
-      setSpeakingUI(false);
-      testVoiceStatus.textContent = '✅ ¡Voz Fish Audio funcionando!';
-    } catch (err) {
-      setSpeakingUI(false);
-      testVoiceStatus.textContent = `❌ ${err.message}`;
     }
   }
 
@@ -2112,27 +1878,46 @@
     }
   });
 
-  micBtn.addEventListener('click', toggleMicrophone);
-  stopAudioBtn.addEventListener('click', stopAudio);
-
-  newChatBtn.addEventListener('click', () => {
-    createNewChat();
+  toggleTrayBtn.addEventListener('click', () => {
+    const isOpen = quickTray.classList.toggle('open');
+    toggleTrayBtn.classList.toggle('active', isOpen);
   });
 
-  modalNewChatBtn.addEventListener('click', () => {
-    createNewChat();
+  toggleSansBtn.addEventListener('click', () => {
+    settings.sansEnabled = !settings.sansEnabled;
+    saveSettingsToStorage();
+    updateControlsUI();
+    if (settings.sansEnabled) {
+      ensureAudioCtx();
+      playSansBlip('happy');
+      showToast('💀 Sonido Sans activado');
+    } else {
+      showToast('🔇 Sonido silenciado');
+    }
+  });
+
+  testSansBtn.addEventListener('click', async () => {
+    ensureAudioCtx();
+    const st = sansStyleSelect.value === 'auto' ? (getActiveChar().defaultSansStyle || 'cute') : sansStyleSelect.value;
+    settings.sansVolume = Number(sansVolumeRange.value) || 70;
+    for (let i = 0; i < 10; i++) {
+      playSansBlip('happy', st);
+      await sleep(65);
+    }
+  });
+
+  eventBtn.addEventListener('click', triggerWorldEvent);
+  newChatBtn.addEventListener('click', createNewChat);
+  modalNewChatBtn.addEventListener('click', createNewChat);
+  deleteCurrentChatBtn.addEventListener('click', () => {
+    if (confirm('¿Eliminar el chat actual?')) {
+      deleteChatById(chatsState.activeId);
+    }
   });
 
   openChatsBtn.addEventListener('click', openChatsModal);
   closeChatsBtn.addEventListener('click', closeChatsModal);
-  chatsModal.addEventListener('click', (e) => {
-    if (e.target === chatsModal) closeChatsModal();
-  });
-
-  deleteChatBtn.addEventListener('click', () => {
-    if (!confirm('¿Eliminar este chat?')) return;
-    deleteChatById(chatsState.activeId);
-  });
+  chatsModal.addEventListener('click', (e) => { if (e.target === chatsModal) closeChatsModal(); });
 
   clearMemoriesBtn.addEventListener('click', () => {
     bond.memories = [];
@@ -2141,57 +1926,27 @@
     saveBond();
     storySummaryInput.value = '';
     renderMemoriesUI();
-    showToast('Recuerdos extendidos borrados');
-  });
-
-  cycleVoiceModeBtn.addEventListener('click', cycleQuickVoiceMode);
-  eventBtn.addEventListener('click', triggerDieOfDeathEvent);
-
-  toggleProactiveBtn.addEventListener('click', () => {
-    settings.proactiveEnabled = !settings.proactiveEnabled;
-    saveSettingsToStorage();
-    updateControlsUI();
-    if (settings.proactiveEnabled) {
-      scheduleProactiveMessage(settings.proactiveSeconds);
-      showToast('Mequot ahora puede escribirte sola cuando quiera 💭');
-    } else {
-      clearProactiveTimer();
-      showToast('Mensajes espontáneos pausados');
-    }
-  });
-
-  nudgeBtn.addEventListener('click', () => {
-    if (isGenerating || isBursting) return;
-    ensureAudioCtx();
-    requestMequotTurn({ isProactive: true });
+    showToast('Recuerdos de este chat borrados');
   });
 
   openDirectorBtn.addEventListener('click', openDirector);
   closeDirectorBtn.addEventListener('click', closeDirector);
-  directorModal.addEventListener('click', (e) => {
-    if (e.target === directorModal) closeDirector();
-  });
+  directorModal.addEventListener('click', (e) => { if (e.target === directorModal) closeDirector(); });
 
-  openSettingsBtn.addEventListener('click', openSettings);
-  bannerConfigBtn.addEventListener('click', openSettings);
+  openSettingsBtn.addEventListener('click', () => openSettings('tabGeneral'));
+  bannerConfigBtn.addEventListener('click', () => openSettings('tabApis'));
   closeSettingsBtn.addEventListener('click', closeSettings);
   cancelSettingsBtn.addEventListener('click', closeSettings);
   saveSettingsBtn.addEventListener('click', saveSettingsFromModal);
   loadModelsBtn.addEventListener('click', loadAvailableGeminiModels);
   testGeminiBtn.addEventListener('click', testGeminiConnection);
-  testVoiceBtn.addEventListener('click', testSelectedVoice);
-
-  settingsModal.addEventListener('click', (e) => {
-    if (e.target === settingsModal) closeSettings();
-  });
+  settingsModal.addEventListener('click', (e) => { if (e.target === settingsModal) closeSettings(); });
 
   geminiModelSelect.addEventListener('change', () => {
     customModelField.style.display = geminiModelSelect.value === 'custom' ? 'flex' : 'none';
   });
-
-  voiceProviderSelect.addEventListener('change', syncVoicePanels);
-  browserPitchRange.addEventListener('input', () => {
-    browserPitchValue.textContent = Number(browserPitchRange.value).toFixed(2);
+  sansVolumeRange.addEventListener('input', () => {
+    sansVolumeValue.textContent = `${sansVolumeRange.value}%`;
   });
   textSpeedRange.addEventListener('input', () => {
     textSpeedValue.textContent = describeSpeed(Number(textSpeedRange.value));
@@ -2203,64 +1958,46 @@
     proactiveValue.textContent = `${proactiveRange.value}s`;
   });
 
-  // ================= AUTH / LOCK SCREEN =================
-  let appInitialized = false;
-
-  function applyCharacterHeaderUI() {
-    const char = getActiveChar();
-    charNameHeading.textContent = char.name;
-    charBadge.textContent = char.badge;
-    chatTitleEl.textContent = `Chat con ${char.name}`;
-    document.title = `${char.name} AI — ${char.badge}`;
-    messageInput.placeholder = `Escríbele a ${char.name}... (Enter envía, puedes mandar varios mensajes seguidos)`;
-
-    charSwitcher.querySelectorAll('.char-tab').forEach((tab) => {
-      tab.classList.toggle('active', tab.dataset.char === char.id);
-    });
-    renderInteractButtons();
-  }
-
-  function switchCharacter(charId) {
-    if (!window.CHARACTERS[charId] || settings.activeCharId === charId) return;
-    cancelOngoingActivity();
-    settings.activeCharId = charId;
-    settings.personalityPreset = 'canon';
-    saveSettingsToStorage();
-
-    const active = getActiveChat();
-    history = active.messages;
-    syncBondFromActiveChat();
-    applyCharacterHeaderUI();
-    updateControlsUI();
-    renderMemoriesUI();
-    if (storySummaryInput) storySummaryInput.value = bond.storySummary || '';
-
-    messagesContainer.innerHTML = '';
-    const char = getActiveChar();
-    currentImageSrc = char.defaultPortrait;
-    portraitImg.src = char.defaultPortrait;
-    miniAvatar.src = char.defaultPortrait;
-    setEmotion(char.defaultEmotion || 'neutral');
-    seedWelcomeMessage();
-    showToast(`Cambiado a ${char.name} (${char.badge})`);
-  }
-
-  charSwitcher.querySelectorAll('.char-tab').forEach((tab) => {
-    tab.addEventListener('click', () => switchCharacter(tab.dataset.char));
+  // Live preview of theme and font size right when selecting!
+  themeSelect.addEventListener('change', () => {
+    document.documentElement.setAttribute('data-theme', themeSelect.value);
+  });
+  fontSizeSelect.addEventListener('change', () => {
+    document.documentElement.setAttribute('data-fontsize', fontSizeSelect.value);
   });
 
-  function unlockAppUI() {
+  // ================= AUTH / LOCK SCREEN =================
+  function seedWelcomeMessage() {
+    const char = getActiveChar();
+    if (history.length === 0) {
+      for (const wm of (char.welcomeMessages || [])) {
+        addMessageToHistory('assistant', wm.text, wm.emotion, false);
+      }
+      setEmotion(char.defaultEmotion || 'neutral');
+    } else {
+      renderAllMessages();
+      const lastAssistant = [...history].reverse().find((m) => m.role === 'assistant');
+      setEmotion(lastAssistant?.emotion || char.defaultEmotion || 'neutral');
+    }
+  }
+
+  async function unlockAppUI(initialServerKeys = 0) {
+    if (typeof initialServerKeys === 'number') serverKeyCount = initialServerKeys;
     lockScreen.classList.add('hidden');
     appShell.style.display = 'grid';
 
+    if (serverKeyCount === 0) {
+      try {
+        const cfg = await fetch('/api/config-status').then((r) => r.json());
+        if (typeof cfg.serverKeyCount === 'number') serverKeyCount = cfg.serverKeyCount;
+      } catch {
+        // ignore
+      }
+    }
+
     if (!appInitialized) {
       appInitialized = true;
-      const active = getActiveChat();
-      if (Array.isArray(active.memories)) {
-        syncBondFromActiveChat();
-      } else {
-        saveBond();
-      }
+      syncBondFromActiveChat();
       const char = getActiveChar();
       currentImageSrc = char.defaultPortrait;
       portraitImg.src = char.defaultPortrait;
@@ -2268,17 +2005,18 @@
       applyCharacterHeaderUI();
       updateControlsUI();
       seedWelcomeMessage();
-      if (settings.proactiveEnabled && settings.geminiApiKey) {
+      if (settings.proactiveEnabled && hasUsableApiKey()) {
         scheduleProactiveMessage(settings.proactiveSeconds);
       }
     } else {
       applyCharacterHeaderUI();
+      updateControlsUI();
     }
   }
 
   async function lockAppUI() {
-    stopAudio();
-    clearProactiveTimer();
+    closeSettings();
+    cancelOngoingActivity();
     await fetch('/api/logout', { method: 'POST' }).catch(() => {});
     appShell.style.display = 'none';
     lockScreen.classList.remove('hidden');
@@ -2306,7 +2044,7 @@
         pinInput.focus();
         return;
       }
-      unlockAppUI();
+      await unlockAppUI();
     } catch {
       lockError.textContent = 'No se pudo conectar con el servidor.';
     }
@@ -2314,27 +2052,12 @@
 
   lockNowBtn.addEventListener('click', lockAppUI);
 
-  // ================= INIT =================
-  function seedWelcomeMessage() {
-    const char = getActiveChar();
-    if (history.length === 0) {
-      for (const wm of (char.welcomeMessages || [])) {
-        addMessageToHistory('assistant', wm.text, wm.emotion, false);
-      }
-      setEmotion(char.defaultEmotion || 'neutral');
-    } else {
-      renderAllMessages();
-      const lastAssistant = [...history].reverse().find((m) => m.role === 'assistant');
-      setEmotion(lastAssistant?.emotion || char.defaultEmotion || 'neutral');
-    }
-  }
-
   (async function checkInitialAuth() {
     try {
       const resp = await fetch('/api/auth-status');
       const data = await resp.json();
       if (data.authenticated) {
-        unlockAppUI();
+        await unlockAppUI(data.serverKeyCount || 0);
       } else {
         pinInput.focus();
       }
