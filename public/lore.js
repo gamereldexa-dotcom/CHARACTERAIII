@@ -110,6 +110,12 @@ window.CHARACTERS = {
       { label: '🎲 Proponer un reto', prompt: 'Propón un juego divertido de preguntas, adivinanzas o verdad/reto sano para pasar el rato.' },
       { label: '🌧️ Escena tranquila', prompt: 'Baja el ritmo a una escena súper acogedora y tranquila (lluvia afuera, té calientito, charla relajada).' },
     ],
+    scenePresets: [
+      '🌧️ Refugio seguro bajo la lluvia en Robloxia',
+      '☕ Cafetería tranquila lejos de los asesinos',
+      '🏚️ Pasillo oscuro escondidos de Pursuer y Harken',
+      '🍵 Cuarto acogedor tomando té británico',
+    ],
     events: [
       {
         id: 'pursuer_steps',
@@ -315,6 +321,12 @@ Responde SIEMPRE únicamente con un objeto JSON válido:
       { label: '🦇 Llamar a Bat-Cat', prompt: 'Presume a tu fiel Bat-Cat o dale una orden dramática que termina saliendo chistosa.' },
       { label: '📖 Leer su diario', prompt: 'Se te escapa leer en voz alta una página de tu biblioteca secreta de diarios de quejas.' },
       { label: '😱 Retirada táctica', prompt: 'Algo explotó en tu caldero y tratas de convencer al usuario de que todo era parte del plan ("¡retirada táctica!").' },
+    ],
+    scenePresets: [
+      '🏰 Guarida oscura de Dark Enchantress Cookie',
+      '🧪 Laboratorio con caldero burbujeante y diarios de quejas',
+      '🌲 Bosque de Regaliz vigilando a los héroes',
+      '🍪 Descanso nocturno en el reino con Bat-Cat',
     ],
     events: [
       {

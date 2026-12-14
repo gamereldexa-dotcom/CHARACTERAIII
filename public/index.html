@@ -275,6 +275,29 @@
               <button class="secondary-btn" id="testSansBtn" type="button">🔊 Probar sonido Sans</button>
             </div>
           </div>
+
+          <div class="settings-section">
+            <h3>🖼️ Fondo y Burbujas (Opcional)</h3>
+            <div class="field">
+              <span>Color de tus burbujas</span>
+              <div class="bubble-color-row" id="bubbleColorRow">
+                <button type="button" class="color-dot active" data-bcolor="crimson" style="background:#cf2d48;" title="Carmesí"></button>
+                <button type="button" class="color-dot" data-bcolor="rose" style="background:#e04879;" title="Rosa"></button>
+                <button type="button" class="color-dot" data-bcolor="purple" style="background:#8838cc;" title="Morado"></button>
+                <button type="button" class="color-dot" data-bcolor="ocean" style="background:#2d6cdf;" title="Azul"></button>
+                <button type="button" class="color-dot" data-bcolor="forest" style="background:#1c8c5e;" title="Esmeralda"></button>
+              </div>
+            </div>
+            <div class="test-row">
+              <label class="secondary-btn file-btn" for="wallpaperFileInput">🖼️ Elegir foto de fondo</label>
+              <input type="file" id="wallpaperFileInput" accept="image/*" style="display:none;" />
+              <button class="secondary-btn" id="clearWallpaperBtn" type="button">Quitar fondo</button>
+            </div>
+            <label class="field" id="wallpaperDimField" style="display:none;">
+              <span>Oscuridad del fondo para leer bien: <strong id="wallpaperDimValue">72%</strong></span>
+              <input type="range" id="wallpaperDimRange" min="35" max="92" step="5" value="72" />
+            </label>
+          </div>
         </div>
 
         <!-- PESTAÑA 2: COMPORTAMIENTO DEL CHAT Y ROL -->
@@ -377,58 +400,115 @@
     </div>
   </div>
 
-  <!-- ================= MODAL DE PERSONALIDAD / HACKS / MEMORIA ================= -->
+  <!-- ================= MODAL DE DIRECTOR / ESCENA / PERSONAS / MEMORIA ================= -->
   <div class="modal-backdrop" id="directorModal" aria-hidden="true">
     <div class="modal-card modal-wide">
       <div class="modal-header">
-        <h2>🎬 Personalidad y Memoria</h2>
+        <h2>🎬 Rol, Personas y Memoria</h2>
         <button class="icon-btn" id="closeDirectorBtn" type="button" title="Cerrar">✕</button>
       </div>
 
+      <div class="settings-tabs" id="directorTabs">
+        <button class="stab active" data-dtab="dTabRole" type="button">🎭 Rol y Escena</button>
+        <button class="stab" data-dtab="dTabPersona" type="button">🪪 Mi Persona</button>
+        <button class="stab" data-dtab="dTabMemory" type="button">🧠 Memoria</button>
+      </div>
+
       <div class="modal-body">
-        <div class="settings-section">
-          <h3>🎭 Actitud actual</h3>
-          <div class="preset-grid" id="personalityPresets"></div>
-          <label class="field">
-            <span>Reglas o contexto extra permanente (opcional)</span>
-            <textarea id="customHackInput" rows="2" placeholder="Ej: Estamos en una misión nocturna, sé más sarcástico/divertida..."></textarea>
-          </label>
+        <!-- TAB 1: ESCENA, ACTITUD E IDEAS -->
+        <div class="dtab-pane active" id="dTabRole">
+          <div class="settings-section">
+            <h3>🌍 Escena / Lugar actual (Opcional)</h3>
+            <div class="idea-chips" id="scenePresetsChips"></div>
+            <input type="text" class="clean-input" id="sceneLocationInput" placeholder="Ej: Escondidos en una cabaña bajo la lluvia..." />
+          </div>
+
+          <div class="settings-section">
+            <h3>🎭 Actitud del personaje</h3>
+            <div class="preset-grid" id="personalityPresets"></div>
+            <label class="field">
+              <span>Reglas extra permanentes (opcional)</span>
+              <textarea id="customHackInput" rows="2" placeholder="Ej: Sé más protector/bromista..."></textarea>
+            </label>
+          </div>
+
+          <div class="settings-section">
+            <h3>💡 Susurrarle una idea secreta</h3>
+            <div class="idea-chips" id="directorIdeaChips"></div>
+            <div class="inline-form">
+              <input type="text" id="secretIdeaInput" placeholder="Idea secreta para que haga o diga..." />
+              <button class="primary-btn" id="injectNowBtn" type="button">⚡ Ya</button>
+              <button class="secondary-btn" id="queueIdeaBtn" type="button">📌 Luego</button>
+            </div>
+            <div class="queued-idea-banner" id="queuedIdeaBanner" style="display:none;"></div>
+          </div>
         </div>
 
-        <div class="settings-section">
-          <h3>💡 Susurrarle una idea secreta</h3>
-          <div class="idea-chips" id="directorIdeaChips"></div>
-          <div class="inline-form">
-            <input type="text" id="secretIdeaInput" placeholder="Idea secreta para que haga o diga..." />
-            <button class="primary-btn" id="injectNowBtn" type="button">⚡ Ya</button>
-            <button class="secondary-btn" id="queueIdeaBtn" type="button">📌 Luego</button>
+        <!-- TAB 2: PERSONAS (CREAR TU PERSONAJE PARA ROLEAR) -->
+        <div class="dtab-pane" id="dTabPersona">
+          <div class="settings-section">
+            <h3>🪪 ¿Con quién estás roleando?</h3>
+            <div class="personas-list" id="personasList"></div>
           </div>
-          <div class="queued-idea-banner" id="queuedIdeaBanner" style="display:none;"></div>
+
+          <div class="settings-section">
+            <h3 id="personaFormTitle">✨ Crear nueva Persona</h3>
+            <div class="field-row">
+              <label class="field">
+                <span>Nombre</span>
+                <input type="text" id="personaNameInput" placeholder="Ej: Vale, Shadow..." maxlength="32" />
+              </label>
+              <label class="field">
+                <span>Pronombres</span>
+                <select id="personaPronounsSelect">
+                  <option value="ella">ella / femenina</option>
+                  <option value="él">él / masculino</option>
+                  <option value="neutro">neutro / elle</option>
+                </select>
+              </label>
+            </div>
+            <label class="field">
+              <span>Apariencia y descripción (cómo te ven Mequot o Licorice)</span>
+              <textarea id="personaDescInput" rows="3" placeholder="Ej: Tengo cabello oscuro, llevo una bufanda roja y soy sobreviviente tranquila pero valiente..."></textarea>
+            </label>
+            <div class="test-row">
+              <button class="primary-btn" id="savePersonaBtn" type="button">+ Guardar Persona</button>
+              <button class="secondary-btn" id="resetPersonaFormBtn" type="button" style="display:none;">Cancelar edición</button>
+            </div>
+          </div>
         </div>
 
-        <div class="settings-section">
-          <div class="memories-header">
-            <h3>🧠 Recuerdos de este chat (<span id="memoriesCount">0</span>/60)</h3>
-            <button class="mini-link-btn" id="clearMemoriesBtn" type="button">Borrar todos</button>
+        <!-- TAB 3: MENSAJES FIJADOS Y RECUERDOS -->
+        <div class="dtab-pane" id="dTabMemory">
+          <div class="settings-section">
+            <h3>📌 Mensajes fijados en este chat (<span id="pinnedCount">0</span>)</h3>
+            <div class="pinned-list" id="pinnedList">Toca ⋯ → 📌 Fijar en cualquier mensaje importante para que nunca lo olvide.</div>
           </div>
 
-          <div class="inline-form">
-            <select id="newMemoryCategory" class="mini-select">
-              <option value="user">👤 Sobre mí</option>
-              <option value="moment">💞 Momento</option>
-              <option value="story">📖 Historia</option>
-              <option value="pref">✨ Gusto</option>
-            </select>
-            <input type="text" id="newMemoryInput" placeholder="Guardar un dato..." />
-            <button class="secondary-btn" id="addMemoryBtn" type="button">+ Añadir</button>
+          <div class="settings-section">
+            <div class="memories-header">
+              <h3>🧠 Recuerdos de este chat (<span id="memoriesCount">0</span>/60)</h3>
+              <button class="mini-link-btn" id="clearMemoriesBtn" type="button">Borrar todos</button>
+            </div>
+
+            <div class="inline-form">
+              <select id="newMemoryCategory" class="mini-select">
+                <option value="user">👤 Sobre mí</option>
+                <option value="moment">💞 Momento</option>
+                <option value="story">📖 Historia</option>
+                <option value="pref">✨ Gusto</option>
+              </select>
+              <input type="text" id="newMemoryInput" placeholder="Guardar un dato..." />
+              <button class="secondary-btn" id="addMemoryBtn" type="button">+ Añadir</button>
+            </div>
+
+            <div class="memories-list extended" id="memoriesList">Sin recuerdos todavía.</div>
+
+            <label class="field" style="margin-top:4px;">
+              <span>📜 Resumen automático de la historia</span>
+              <textarea id="storySummaryInput" rows="2" placeholder="Se llena solo cuando el chat es largo..."></textarea>
+            </label>
           </div>
-
-          <div class="memories-list extended" id="memoriesList">Sin recuerdos todavía.</div>
-
-          <label class="field" style="margin-top:4px;">
-            <span>📜 Resumen automático de la historia</span>
-            <textarea id="storySummaryInput" rows="2" placeholder="Se llena solo cuando el chat es largo..."></textarea>
-          </label>
         </div>
       </div>
 
@@ -455,6 +535,16 @@
           </button>
         </div>
         <div class="chats-list" id="chatsList"></div>
+
+        <div class="settings-section" style="margin-top:4px;">
+          <h3>💾 Respaldo opcional (para nunca perder tus chats)</h3>
+          <div class="test-row">
+            <button class="secondary-btn" id="exportTxtBtn" type="button">📄 Exportar chat (.txt)</button>
+            <button class="secondary-btn" id="exportBackupBtn" type="button">💾 Guardar respaldo</button>
+            <label class="secondary-btn file-btn" for="importBackupInput">📥 Cargar respaldo</label>
+            <input type="file" id="importBackupInput" accept="application/json,.json" style="display:none;" />
+          </div>
+        </div>
       </div>
     </div>
   </div>

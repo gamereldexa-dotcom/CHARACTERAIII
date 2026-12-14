@@ -7,7 +7,14 @@
     ACTIVE_CHAT: 'mequot_ai_active_chat_v1',
     HISTORY: 'mequot_ai_history_v1',
     BOND: 'mequot_ai_bond_v2',
+    WALLPAPER: 'mequot_ai_wallpaper_v1',
   };
+
+  const DEFAULT_PERSONAS = [
+    { id: 'default', name: 'Yo mismo/a', pronouns: 'ella', desc: '' },
+    { id: 'civil_dod', name: 'Civil de Robloxia', pronouns: 'ella', desc: 'Un civil amable atrapado en el caos de Die of Death intentando sobrevivir a Pursuer, Killdroid y Harken.' },
+    { id: 'cookie_crk', name: 'Galleta Exploradora', pronouns: 'ella', desc: 'Una galleta curiosa que terminó cruzando caminos con los Cookies of Darkness.' },
+  ];
 
   const DEFAULT_SETTINGS = {
     geminiApiKey: '',
@@ -17,6 +24,8 @@
     userNickname: '',
     theme: 'gothic', // 'gothic' | 'rose' | 'magic' | 'oled'
     fontSize: 'normal', // 'small' | 'normal' | 'large'
+    bubbleColor: 'crimson', // 'crimson' | 'rose' | 'purple' | 'ocean' | 'forest'
+    wallpaperDim: 72,
     sansEnabled: true,
     sansStyle: 'auto', // 'auto' | 'cute' | 'sans' | 'chiptune'
     sansVolume: 70, // 10 - 100
@@ -29,6 +38,8 @@
     personalityPreset: 'canon',
     customHack: '',
     activeCharId: 'mequot',
+    personas: DEFAULT_PERSONAS,
+    activePersonaId: 'default',
   };
 
   const MEMORY_CAT_EMOJI = {
@@ -78,6 +89,7 @@
   const bannerConfigBtn = $('bannerConfigBtn');
 
   // Chat Header & Stream
+  const chatPanel = document.querySelector('.chat-panel');
   const miniAvatar = $('miniAvatar');
   const miniStatusDot = $('miniStatusDot');
   const chatTitleEl = $('chatTitle');
@@ -116,6 +128,12 @@
   const textSpeedRange = $('textSpeedRange');
   const textSpeedValue = $('textSpeedValue');
   const testSansBtn = $('testSansBtn');
+  const bubbleColorRow = $('bubbleColorRow');
+  const wallpaperFileInput = $('wallpaperFileInput');
+  const clearWallpaperBtn = $('clearWallpaperBtn');
+  const wallpaperDimField = $('wallpaperDimField');
+  const wallpaperDimRange = $('wallpaperDimRange');
+  const wallpaperDimValue = $('wallpaperDimValue');
 
   const replyLengthSelect = $('replyLengthSelect');
   const debounceRange = $('debounceRange');
@@ -137,8 +155,11 @@
 
   // Director Modal
   const directorModal = $('directorModal');
+  const directorTabs = $('directorTabs');
   const closeDirectorBtn = $('closeDirectorBtn');
   const saveDirectorBtn = $('saveDirectorBtn');
+  const scenePresetsChips = $('scenePresetsChips');
+  const sceneLocationInput = $('sceneLocationInput');
   const personalityPresetsEl = $('personalityPresets');
   const customHackInput = $('customHackInput');
   const directorIdeaChipsEl = $('directorIdeaChips');
@@ -146,6 +167,15 @@
   const injectNowBtn = $('injectNowBtn');
   const queueIdeaBtn = $('queueIdeaBtn');
   const queuedIdeaBanner = $('queuedIdeaBanner');
+  const personasListEl = $('personasList');
+  const personaFormTitle = $('personaFormTitle');
+  const personaNameInput = $('personaNameInput');
+  const personaPronounsSelect = $('personaPronounsSelect');
+  const personaDescInput = $('personaDescInput');
+  const savePersonaBtn = $('savePersonaBtn');
+  const resetPersonaFormBtn = $('resetPersonaFormBtn');
+  const pinnedCount = $('pinnedCount');
+  const pinnedList = $('pinnedList');
   const newMemoryCategory = $('newMemoryCategory');
   const newMemoryInput = $('newMemoryInput');
   const addMemoryBtn = $('addMemoryBtn');
@@ -160,6 +190,11 @@
   const modalNewChatBtn = $('modalNewChatBtn');
   const deleteCurrentChatBtn = $('deleteCurrentChatBtn');
   const chatsListEl = $('chatsList');
+  const exportTxtBtn = $('exportTxtBtn');
+  const exportBackupBtn = $('exportBackupBtn');
+  const importBackupInput = $('importBackupInput');
+
+  let editingPersonaId = null;
 
   const toastContainer = $('toastContainer');
 
@@ -236,6 +271,19 @@
   function applyAppearance() {
     document.documentElement.setAttribute('data-theme', settings.theme || 'gothic');
     document.documentElement.setAttribute('data-fontsize', settings.fontSize || 'normal');
+    document.documentElement.setAttribute('data-bcolor', settings.bubbleColor || 'crimson');
+
+    const wall = localStorage.getItem(STORAGE_KEYS.WALLPAPER) || '';
+    if (chatPanel) {
+      if (wall) {
+        chatPanel.classList.add('has-wallpaper');
+        chatPanel.style.setProperty('--chat-wallpaper', `url(${wall})`);
+        chatPanel.style.setProperty('--wall-dim', String((Number(settings.wallpaperDim) || 72) / 100));
+      } else {
+        chatPanel.classList.remove('has-wallpaper');
+        chatPanel.style.removeProperty('--chat-wallpaper');
+      }
+    }
   }
   applyAppearance();
 
@@ -544,6 +592,7 @@
 
   function buildDynamicSystemPrompt() {
     const char = getActiveChar();
+    const activeChat = getActiveChat();
     const lvl = getAffectionLevel(bond.affection);
     const presets = char.personalityPresets || {};
     const preset = presets[settings.personalityPreset] || presets.canon || Object.values(presets)[0];
@@ -551,8 +600,22 @@
     let extra = `\n\n=== PREFERENCIAS Y ESTILO DE CONVERSACIÓN ===\n`;
     extra += `- Actitud activa: ${preset ? preset.instruction : ''}\n`;
 
-    if (settings.userNickname && settings.userNickname.trim()) {
-      extra += `- El usuario se llama "${settings.userNickname.trim()}" (llámalo por su nombre con naturalidad cuando encaje).\n`;
+    // Active Persona
+    const personas = Array.isArray(settings.personas) ? settings.personas : DEFAULT_PERSONAS;
+    const activePersona = personas.find((p) => p.id === settings.activePersonaId) || personas[0];
+    const displayName = (activePersona && activePersona.id !== 'default' && activePersona.name)
+      ? activePersona.name
+      : (settings.userNickname || '').trim();
+
+    if (displayName) {
+      extra += `- El usuario se llama "${displayName}" (pronombres: ${activePersona?.pronouns || 'neutro'}). Llámalo por su nombre cuando sea natural.\n`;
+    }
+    if (activePersona && activePersona.desc && activePersona.desc.trim()) {
+      extra += `- Identidad / Apariencia del usuario en este rol: ${activePersona.desc.trim()}\n`;
+    }
+
+    if (activeChat && activeChat.sceneLocation && activeChat.sceneLocation.trim()) {
+      extra += `- Escenario / Lugar actual donde están ahora mismo: ${activeChat.sceneLocation.trim()}\n`;
     }
 
     if (settings.replyLength === 'short') {
@@ -568,6 +631,14 @@
     }
 
     extra += `\n=== ESTADO ACTUAL DEL VÍNCULO ===\n- Confianza: ${bond.affection}/100 (${lvl.title} — ${lvl.hint})\n`;
+
+    const pinnedMsgs = history.filter((m) => m.pinned);
+    if (pinnedMsgs.length) {
+      extra += `\n=== MENSAJES FIJADOS IMPORTANTES (NUNCA OLVIDAR) ===\n`;
+      for (const pm of pinnedMsgs.slice(-12)) {
+        extra += `- [${pm.role === 'user' ? 'Usuario' : char.name}]: ${stripMarkup(pm.text)}\n`;
+      }
+    }
 
     if (bond.storySummary && bond.storySummary.trim()) {
       extra += `\n=== RESUMEN DE ESCENAS ANTERIORES ===\n${bond.storySummary.trim()}\n`;
@@ -892,15 +963,58 @@
     }
   }
 
-  // ================= MESSAGES RENDERING & ACTIONS =================
+  // ================= MESSAGES RENDERING, SWIPES, PINS & ACTIONS =================
   function syncEmotionFromHistory() {
     const char = getActiveChar();
     const lastAssistant = [...history].reverse().find((m) => m.role === 'assistant');
     setEmotion(lastAssistant?.emotion || char.defaultEmotion || 'neutral');
   }
 
+  function getTurnBoundsAt(idx) {
+    if (idx < 0 || idx >= history.length) return { start: idx, end: idx };
+    const target = history[idx];
+    if (target.turnId) {
+      let start = idx;
+      let end = idx;
+      while (start > 0 && history[start - 1].turnId === target.turnId) start--;
+      while (end < history.length - 1 && history[end + 1].turnId === target.turnId) end++;
+      return { start, end };
+    }
+    let start = idx;
+    let end = idx;
+    while (start > 0 && history[start - 1].role === 'assistant' && !history[start - 1].turnId) start--;
+    while (end < history.length - 1 && history[end + 1].role === 'assistant' && !history[end + 1].turnId) end++;
+    return { start, end };
+  }
+
+  function swipeTurn(turnId, delta) {
+    const active = getActiveChat();
+    if (!active.swipes || !active.swipes[turnId]) return;
+    const entry = active.swipes[turnId];
+    const nextIndex = entry.index + delta;
+    if (nextIndex < 0 || nextIndex >= entry.variants.length) return;
+
+    cancelOngoingActivity();
+    entry.index = nextIndex;
+    const replacement = entry.variants[nextIndex].map((b) => ({
+      ...b,
+      id: b.id || `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      turnId,
+    }));
+
+    const firstIdx = history.findIndex((m) => m.turnId === turnId);
+    if (firstIdx === -1) return;
+    let endIdx = firstIdx;
+    while (endIdx < history.length - 1 && history[endIdx + 1].turnId === turnId) endIdx++;
+
+    history.splice(firstIdx, endIdx - firstIdx + 1, ...replacement);
+    saveHistory();
+    renderAllMessages();
+    syncEmotionFromHistory();
+  }
+
   function refreshQuickRetryButtons() {
-    messagesContainer.querySelectorAll('.msg-retry-quick').forEach((el) => el.remove());
+    messagesContainer.querySelectorAll('.msg-retry-quick, .swipe-controls').forEach((el) => el.remove());
     if (history.length === 0) return;
 
     const lastMsg = history[history.length - 1];
@@ -910,16 +1024,87 @@
     const meta = row && row.querySelector('.msg-meta');
     if (!meta) return;
 
+    const active = getActiveChat();
+    const swipeEntry = lastMsg.turnId && active.swipes ? active.swipes[lastMsg.turnId] : null;
+    if (swipeEntry && swipeEntry.variants.length > 1) {
+      const wrap = document.createElement('span');
+      wrap.className = 'swipe-controls';
+
+      const prevBtn = document.createElement('button');
+      prevBtn.type = 'button';
+      prevBtn.className = 'swipe-btn';
+      prevBtn.textContent = '◀';
+      prevBtn.disabled = swipeEntry.index <= 0;
+      prevBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        swipeTurn(lastMsg.turnId, -1);
+      });
+
+      const countSpan = document.createElement('span');
+      countSpan.className = 'swipe-counter';
+      countSpan.textContent = `${swipeEntry.index + 1}/${swipeEntry.variants.length}`;
+
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'swipe-btn';
+      nextBtn.textContent = '▶';
+      nextBtn.disabled = swipeEntry.index >= swipeEntry.variants.length - 1;
+      nextBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        swipeTurn(lastMsg.turnId, 1);
+      });
+
+      wrap.appendChild(prevBtn);
+      wrap.appendChild(countSpan);
+      wrap.appendChild(nextBtn);
+      meta.insertBefore(wrap, meta.lastElementChild);
+    }
+
     const retryBtn = document.createElement('button');
     retryBtn.type = 'button';
     retryBtn.className = 'msg-meta-btn msg-retry-quick';
-    retryBtn.title = 'Reintentar / regenerar respuesta';
-    retryBtn.textContent = '🔄 Reintentar';
+    retryBtn.title = 'Reintentar / nueva versión';
+    retryBtn.textContent = '🔄';
     retryBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       retryFromMessage(lastMsg.id);
     });
     meta.insertBefore(retryBtn, meta.lastElementChild);
+  }
+
+  function togglePinMessage(msgId) {
+    const msg = history.find((m) => m.id === msgId);
+    if (!msg) return;
+    msg.pinned = !msg.pinned;
+    saveHistory();
+    renderAllMessages();
+    renderPinnedUI();
+    showToast(msg.pinned ? '📌 Mensaje fijado (no lo olvidará)' : 'Mensaje desfijado');
+  }
+
+  function renderPinnedUI() {
+    if (!pinnedList || !pinnedCount) return;
+    const pinned = history.filter((m) => m.pinned);
+    pinnedCount.textContent = String(pinned.length);
+    if (!pinned.length) {
+      pinnedList.textContent = 'Toca ⋯ → 📌 Fijar en cualquier mensaje importante para que nunca lo olvide.';
+      return;
+    }
+    pinnedList.innerHTML = '';
+    for (const m of pinned) {
+      const item = document.createElement('div');
+      item.className = 'pinned-item';
+      const txt = document.createElement('span');
+      txt.textContent = `${m.role === 'user' ? 'Tú' : getActiveChar().name}: ${stripMarkup(m.text).slice(0, 75)}`;
+      const unpinBtn = document.createElement('button');
+      unpinBtn.type = 'button';
+      unpinBtn.className = 'mini-link-btn';
+      unpinBtn.textContent = 'Quitar';
+      unpinBtn.addEventListener('click', () => togglePinMessage(m.id));
+      item.appendChild(txt);
+      item.appendChild(unpinBtn);
+      pinnedList.appendChild(item);
+    }
   }
 
   function deleteSingleMessage(msgId) {
@@ -959,16 +1144,25 @@
     if (idx === -1) return;
     cancelOngoingActivity();
 
+    const active = getActiveChat();
+    if (!active.swipes) active.swipes = {};
+
     const target = history[idx];
+    let retryTurnId = null;
+
     if (target.role === 'assistant') {
-      // Remove the entire contiguous assistant burst starting from the start of this reply turn
-      let burstStart = idx;
-      while (burstStart > 0 && history[burstStart - 1].role === 'assistant') {
-        burstStart--;
+      const { start, end } = getTurnBoundsAt(idx);
+      const oldBubbles = history.slice(start, end + 1).map((m) => ({ ...m }));
+      const isLastTurn = end === history.length - 1;
+
+      if (isLastTurn) {
+        retryTurnId = target.turnId || `t_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+        if (!active.swipes[retryTurnId]) {
+          active.swipes[retryTurnId] = { variants: [oldBubbles], index: 0 };
+        }
       }
-      history.splice(burstStart);
+      history.splice(start);
     } else {
-      // User message: remove everything after it and regenerate reply
       history.splice(idx + 1);
     }
 
@@ -978,7 +1172,7 @@
     renderAllMessages();
     syncEmotionFromHistory();
     ensureAudioCtx();
-    requestCharacterTurn({ isProactive: history.length === 0 });
+    requestCharacterTurn({ isProactive: history.length === 0, retryTurnId });
   }
 
   function startInlineEdit(msgId, bubble, textNode) {
@@ -1062,7 +1256,7 @@
 
   function appendMessageElement(msg, isNewGroup, emptyTextInitially = false) {
     const row = document.createElement('div');
-    row.className = `msg-row ${msg.role}${isNewGroup ? ' new-group' : ''}`;
+    row.className = `msg-row ${msg.role}${isNewGroup ? ' new-group' : ''}${msg.pinned ? ' pinned-msg' : ''}`;
     row.dataset.msgId = msg.id;
     if (msg.emotion) row.dataset.emotion = msg.emotion;
 
@@ -1095,6 +1289,13 @@
     timeSpan.textContent = formatTime(msg.timestamp);
     meta.appendChild(timeSpan);
 
+    if (msg.pinned) {
+      const pinBadge = document.createElement('span');
+      pinBadge.className = 'pin-badge';
+      pinBadge.textContent = '📌 Fijado';
+      meta.appendChild(pinBadge);
+    }
+
     if (msg.role === 'assistant') {
       const emo = getActiveChar().emotions[msg.emotion];
       if (emo) {
@@ -1113,7 +1314,7 @@
     const moreBtn = document.createElement('button');
     moreBtn.type = 'button';
     moreBtn.className = 'msg-meta-btn';
-    moreBtn.title = 'Editar, revertir, reintentar o borrar';
+    moreBtn.title = 'Editar, fijar, revertir, reintentar o borrar';
     moreBtn.textContent = '⋯';
     meta.appendChild(moreBtn);
 
@@ -1130,6 +1331,12 @@
     editBtn.textContent = '✏️ Editar';
     editBtn.addEventListener('click', () => startInlineEdit(msg.id, bubble, textNode));
 
+    const pinBtn = document.createElement('button');
+    pinBtn.type = 'button';
+    pinBtn.className = 'msg-act-btn';
+    pinBtn.textContent = msg.pinned ? '📌 Desfijar' : '📌 Fijar';
+    pinBtn.addEventListener('click', () => togglePinMessage(msg.id));
+
     const retryBtn = document.createElement('button');
     retryBtn.type = 'button';
     retryBtn.className = 'msg-act-btn';
@@ -1139,7 +1346,7 @@
     const rewindBtn = document.createElement('button');
     rewindBtn.type = 'button';
     rewindBtn.className = 'msg-act-btn';
-    rewindBtn.textContent = '⏪ Revertir aquí';
+    rewindBtn.textContent = '⏪ Revertir';
     rewindBtn.addEventListener('click', () => rewindToMessage(msg.id));
 
     const delBtn = document.createElement('button');
@@ -1149,6 +1356,7 @@
     delBtn.addEventListener('click', () => deleteSingleMessage(msg.id));
 
     actionsBar.appendChild(editBtn);
+    actionsBar.appendChild(pinBtn);
     actionsBar.appendChild(retryBtn);
     actionsBar.appendChild(rewindBtn);
     actionsBar.appendChild(delBtn);
@@ -1166,7 +1374,7 @@
     return { row, textNode };
   }
 
-  function addMessageToHistory(role, text, emotion = 'neutral', proactive = false, emptyTextInitially = false) {
+  function addMessageToHistory(role, text, emotion = 'neutral', proactive = false, emptyTextInitially = false, turnId = null) {
     const prev = history[history.length - 1];
     const isNewGroup = !prev || prev.role !== role;
     const msg = {
@@ -1175,6 +1383,7 @@
       text,
       emotion,
       proactive,
+      turnId: turnId || undefined,
       timestamp: Date.now(),
     };
     history.push(msg);
@@ -1284,7 +1493,7 @@
     return new Promise((r) => setTimeout(r, ms));
   }
 
-  async function requestCharacterTurn({ isProactive = false, customPrompt = null } = {}) {
+  async function requestCharacterTurn({ isProactive = false, customPrompt = null, retryTurnId = null } = {}) {
     if (!hasUsableApiKey()) {
       updateControlsUI();
       if (!isProactive) {
@@ -1340,6 +1549,9 @@
       if (plan.affection_delta) adjustAffection(plan.affection_delta);
       if (plan.memory_note) addMemoryNote(plan.memory_note);
 
+      const turnId = retryTurnId || `t_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+      const burstRecord = [];
+
       isGenerating = false;
       isBursting = true;
 
@@ -1367,13 +1579,15 @@
 
         setEmotion(bubble.emotion);
         const animateTyping = Number(settings.textSpeedMs) > 0;
-        const { textNode } = addMessageToHistory(
+        const { msg, textNode } = addMessageToHistory(
           'assistant',
           bubble.text,
           bubble.emotion,
           isProactive && i === 0,
-          animateTyping
+          animateTyping,
+          turnId
         );
+        burstRecord.push({ ...msg });
 
         setTypingUI(false);
         await typewriteBubble(textNode, bubble.text, bubble.emotion, myToken, bubble.speak);
@@ -1382,6 +1596,23 @@
           await sleep(140);
         }
       }
+
+      // Save this reply as a swipe variant!
+      const active = getActiveChat();
+      if (!active.swipes) active.swipes = {};
+      if (active.swipes[turnId]) {
+        active.swipes[turnId].variants.push(burstRecord);
+        active.swipes[turnId].index = active.swipes[turnId].variants.length - 1;
+      } else {
+        active.swipes[turnId] = { variants: [burstRecord], index: 0 };
+      }
+      // Keep swipe history lightweight for older turns
+      const swipeKeys = Object.keys(active.swipes);
+      if (swipeKeys.length > 15) {
+        delete active.swipes[swipeKeys[0]];
+      }
+      saveHistory();
+      refreshQuickRetryButtons();
 
       isBursting = false;
       setTypingUI(false);
@@ -1497,6 +1728,8 @@
     if (storySummaryInput) storySummaryInput.value = bond.storySummary || '';
     messagesContainer.innerHTML = '';
     seedWelcomeMessage();
+    messageInput.value = active.draft || '';
+    autoResizeTextarea();
     closeChatsModal();
     showToast('💬 Chat cargado');
   }
@@ -1611,6 +1844,23 @@
 
     // Also populate mobile quick tray!
     quickTrayInner.innerHTML = '';
+
+    const contChip = document.createElement('button');
+    contChip.type = 'button';
+    contChip.className = 'tray-chip';
+    contChip.textContent = '⏭️ Continuar';
+    contChip.addEventListener('click', () => {
+      if (isGenerating || isBursting) return;
+      ensureAudioCtx();
+      quickTray.classList.remove('open');
+      toggleTrayBtn.classList.remove('active');
+      requestCharacterTurn({
+        isProactive: true,
+        customPrompt: '[CONTINUAR ESCENA] El usuario quiere que sigas hablando o narrando la escena justo desde donde se quedó, con naturalidad (1 a 3 burbujas).',
+      });
+    });
+    quickTrayInner.appendChild(contChip);
+
     const otherChar = char.id === 'mequot' ? window.CHARACTERS.licorice : window.CHARACTERS.mequot;
     if (otherChar) {
       const swChip = document.createElement('button');
@@ -1629,18 +1879,6 @@
       chip.addEventListener('click', () => triggerQuickAction(act.key));
       quickTrayInner.appendChild(chip);
     }
-
-    const nudgeChip = document.createElement('button');
-    nudgeChip.type = 'button';
-    nudgeChip.className = 'tray-chip';
-    nudgeChip.textContent = '💭 Que hable';
-    nudgeChip.addEventListener('click', () => {
-      if (!isGenerating && !isBursting) {
-        ensureAudioCtx();
-        requestCharacterTurn({ isProactive: true });
-      }
-    });
-    quickTrayInner.appendChild(nudgeChip);
 
     const evChip = document.createElement('button');
     evChip.type = 'button';
@@ -1661,6 +1899,9 @@
     charSwitcher.querySelectorAll('.char-tab').forEach((tab) => {
       tab.classList.toggle('active', tab.dataset.char === char.id);
     });
+    const active = getActiveChat();
+    messageInput.value = active.draft || '';
+    autoResizeTextarea();
     renderInteractButtons();
   }
 
@@ -1762,6 +2003,7 @@
 
     ensureAudioCtx();
     messageInput.value = '';
+    getActiveChat().draft = '';
     autoResizeTextarea();
     clearProactiveTimer();
     unansweredProactiveCount = 0;
@@ -1801,11 +2043,156 @@
     messageInput.style.height = `${Math.min(120, messageInput.scrollHeight)}px`;
   }
 
-  // ================= DIRECTOR / PERSONALITY =================
+  // ================= DIRECTOR, SCENE, PERSONAS & MEMORIES =================
+  function switchDirectorTab(dtabId) {
+    directorTabs.querySelectorAll('.stab').forEach((b) => {
+      b.classList.toggle('active', b.dataset.dtab === dtabId);
+    });
+    document.querySelectorAll('.dtab-pane').forEach((p) => {
+      p.classList.toggle('active', p.id === dtabId);
+    });
+  }
+
+  directorTabs.querySelectorAll('.stab').forEach((btn) => {
+    btn.addEventListener('click', () => switchDirectorTab(btn.dataset.dtab));
+  });
+
+  function getPersonasList() {
+    if (!Array.isArray(settings.personas) || settings.personas.length === 0) {
+      settings.personas = [...DEFAULT_PERSONAS];
+    }
+    return settings.personas;
+  }
+
+  function resetPersonaForm() {
+    editingPersonaId = null;
+    personaFormTitle.textContent = '✨ Crear nueva Persona';
+    personaNameInput.value = '';
+    personaPronounsSelect.value = 'ella';
+    personaDescInput.value = '';
+    savePersonaBtn.textContent = '+ Guardar Persona';
+    resetPersonaFormBtn.style.display = 'none';
+  }
+
+  function renderPersonasList() {
+    const list = getPersonasList();
+    personasListEl.innerHTML = '';
+
+    for (const p of list) {
+      const card = document.createElement('div');
+      card.className = `persona-card${p.id === settings.activePersonaId ? ' active' : ''}`;
+
+      const info = document.createElement('div');
+      info.className = 'persona-info';
+
+      const name = document.createElement('div');
+      name.className = 'persona-name';
+      name.textContent = `${p.id === settings.activePersonaId ? '✅ ' : '🪪 '}${p.name} (${p.pronouns || 'ella'})`;
+
+      const desc = document.createElement('div');
+      desc.className = 'persona-desc';
+      desc.textContent = p.desc ? p.desc : 'Usa tu apodo normal de Ajustes';
+
+      info.appendChild(name);
+      info.appendChild(desc);
+      info.addEventListener('click', () => {
+        settings.activePersonaId = p.id;
+        saveSettingsToStorage();
+        renderPersonasList();
+        showToast(`🪪 Persona activa: ${p.name}`);
+      });
+
+      const actions = document.createElement('div');
+      actions.className = 'persona-actions';
+
+      if (p.id !== 'default') {
+        const editB = document.createElement('button');
+        editB.type = 'button';
+        editB.className = 'msg-meta-btn';
+        editB.textContent = '✏️';
+        editB.addEventListener('click', (e) => {
+          e.stopPropagation();
+          editingPersonaId = p.id;
+          personaFormTitle.textContent = `✏️ Editando a "${p.name}"`;
+          personaNameInput.value = p.name;
+          personaPronounsSelect.value = p.pronouns || 'ella';
+          personaDescInput.value = p.desc || '';
+          savePersonaBtn.textContent = 'Guardar cambios';
+          resetPersonaFormBtn.style.display = 'inline-flex';
+        });
+        actions.appendChild(editB);
+
+        const delB = document.createElement('button');
+        delB.type = 'button';
+        delB.className = 'msg-meta-btn';
+        delB.textContent = '🗑';
+        delB.addEventListener('click', (e) => {
+          e.stopPropagation();
+          settings.personas = getPersonasList().filter((x) => x.id !== p.id);
+          if (settings.activePersonaId === p.id) settings.activePersonaId = 'default';
+          saveSettingsToStorage();
+          renderPersonasList();
+          showToast('Persona eliminada');
+        });
+        actions.appendChild(delB);
+      }
+
+      card.appendChild(info);
+      card.appendChild(actions);
+      personasListEl.appendChild(card);
+    }
+  }
+
+  savePersonaBtn.addEventListener('click', () => {
+    const name = personaNameInput.value.trim();
+    if (!name) {
+      showToast('Ponle un nombre a tu Persona primero.', true);
+      return;
+    }
+    const pronouns = personaPronounsSelect.value;
+    const desc = personaDescInput.value.trim();
+    const list = getPersonasList();
+
+    if (editingPersonaId) {
+      const target = list.find((p) => p.id === editingPersonaId);
+      if (target) {
+        target.name = name;
+        target.pronouns = pronouns;
+        target.desc = desc;
+      }
+      showToast(`✏️ Persona "${name}" actualizada`);
+    } else {
+      const newP = { id: `p_${Date.now()}`, name, pronouns, desc };
+      list.push(newP);
+      settings.activePersonaId = newP.id;
+      showToast(`🪪 Persona "${name}" creada y activada`);
+    }
+
+    saveSettingsToStorage();
+    resetPersonaForm();
+    renderPersonasList();
+  });
+
+  resetPersonaFormBtn.addEventListener('click', resetPersonaForm);
+
   function buildDirectorUI() {
     const char = getActiveChar();
+    const activeChat = getActiveChat();
     const presets = char.personalityPresets || {};
     if (!presets[settings.personalityPreset]) settings.personalityPreset = 'canon';
+
+    sceneLocationInput.value = activeChat.sceneLocation || '';
+    scenePresetsChips.innerHTML = '';
+    for (const sc of (char.scenePresets || [])) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'idea-chip';
+      chip.textContent = sc;
+      chip.addEventListener('click', () => {
+        sceneLocationInput.value = sc;
+      });
+      scenePresetsChips.appendChild(chip);
+    }
 
     personalityPresetsEl.innerHTML = '';
     for (const [key, info] of Object.entries(presets)) {
@@ -1837,6 +2224,8 @@
 
     customHackInput.value = settings.customHack || '';
     storySummaryInput.value = bond.storySummary || '';
+    renderPersonasList();
+    renderPinnedUI();
     renderMemoriesUI();
     updateQueuedIdeaUI();
   }
@@ -1901,6 +2290,8 @@
 
   saveDirectorBtn.addEventListener('click', () => {
     settings.customHack = customHackInput.value.trim();
+    const active = getActiveChat();
+    active.sceneLocation = sceneLocationInput.value.trim();
     bond.storySummary = storySummaryInput.value.trim();
     saveSettingsToStorage();
     saveBond();
@@ -1934,6 +2325,14 @@
     userNicknameInput.value = settings.userNickname || '';
     themeSelect.value = settings.theme || 'gothic';
     fontSizeSelect.value = settings.fontSize || 'normal';
+
+    bubbleColorRow.querySelectorAll('.color-dot').forEach((d) => {
+      d.classList.toggle('active', d.dataset.bcolor === (settings.bubbleColor || 'crimson'));
+    });
+    const hasWall = Boolean(localStorage.getItem(STORAGE_KEYS.WALLPAPER));
+    wallpaperDimField.style.display = hasWall ? 'flex' : 'none';
+    wallpaperDimRange.value = settings.wallpaperDim ?? 72;
+    wallpaperDimValue.textContent = `${wallpaperDimRange.value}%`;
 
     sansEnabledCheck.checked = settings.sansEnabled !== false;
     sansStyleSelect.value = settings.sansStyle || 'auto';
@@ -1979,6 +2378,7 @@
     settings.userNickname = userNicknameInput.value.trim();
     settings.theme = themeSelect.value;
     settings.fontSize = fontSizeSelect.value;
+    settings.wallpaperDim = Number(wallpaperDimRange.value) || 72;
     settings.sansEnabled = sansEnabledCheck.checked;
     settings.sansStyle = sansStyleSelect.value;
     settings.sansVolume = Number(sansVolumeRange.value) || 70;
@@ -2089,6 +2489,9 @@
   sendBtn.addEventListener('click', handleUserSend);
   messageInput.addEventListener('input', () => {
     autoResizeTextarea();
+    const active = getActiveChat();
+    active.draft = messageInput.value;
+    localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(chatsState.chats));
     if (debounceTimer && messageInput.value.trim().length > 0) scheduleDebouncedReply();
   });
   messageInput.addEventListener('keydown', (e) => {
@@ -2178,12 +2581,146 @@
     proactiveValue.textContent = `${proactiveRange.value}s`;
   });
 
-  // Live preview of theme and font size right when selecting!
+  // Live preview of theme, font size, bubble color, and wallpaper!
   themeSelect.addEventListener('change', () => {
     document.documentElement.setAttribute('data-theme', themeSelect.value);
   });
   fontSizeSelect.addEventListener('change', () => {
     document.documentElement.setAttribute('data-fontsize', fontSizeSelect.value);
+  });
+
+  bubbleColorRow.querySelectorAll('.color-dot').forEach((dot) => {
+    dot.addEventListener('click', () => {
+      settings.bubbleColor = dot.dataset.bcolor;
+      document.documentElement.setAttribute('data-bcolor', settings.bubbleColor);
+      bubbleColorRow.querySelectorAll('.color-dot').forEach((d) => d.classList.toggle('active', d === dot));
+    });
+  });
+
+  wallpaperDimRange.addEventListener('input', () => {
+    wallpaperDimValue.textContent = `${wallpaperDimRange.value}%`;
+    settings.wallpaperDim = Number(wallpaperDimRange.value) || 72;
+    applyAppearance();
+  });
+
+  wallpaperFileInput.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 1080;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        try {
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+          localStorage.setItem(STORAGE_KEYS.WALLPAPER, dataUrl);
+          wallpaperDimField.style.display = 'flex';
+          applyAppearance();
+          showToast('🖼️ Fondo de chat actualizado');
+        } catch {
+          showToast('Esa imagen es muy pesada para guardarse.', true);
+        }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+    wallpaperFileInput.value = '';
+  });
+
+  clearWallpaperBtn.addEventListener('click', () => {
+    localStorage.removeItem(STORAGE_KEYS.WALLPAPER);
+    wallpaperDimField.style.display = 'none';
+    applyAppearance();
+    showToast('Fondo quitado');
+  });
+
+  // Export & Backup
+  function downloadFile(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  exportTxtBtn.addEventListener('click', () => {
+    const char = getActiveChar();
+    const active = getActiveChat();
+    const lines = [
+      `=== ${active.title || 'Chat'} (${char.name}) ===`,
+      `Exportado: ${new Date().toLocaleString()}`,
+      '',
+    ];
+    for (const m of history) {
+      const who = m.role === 'user' ? 'Tú' : `${char.name} [${m.emotion || 'neutral'}]`;
+      lines.push(`[${formatTime(m.timestamp)}] ${who}:`);
+      lines.push(stripMarkup(m.text));
+      lines.push('');
+    }
+    downloadFile(`chat_${char.id}_${Date.now()}.txt`, lines.join('\n'), 'text/plain;charset=utf-8');
+    showToast('📄 Chat exportado en .txt');
+  });
+
+  exportBackupBtn.addEventListener('click', () => {
+    const backup = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      chats: chatsState.chats,
+      activeId: chatsState.activeId,
+      personas: getPersonasList(),
+      activePersonaId: settings.activePersonaId,
+    };
+    downloadFile(`respaldo_chats_${Date.now()}.json`, JSON.stringify(backup, null, 2), 'application/json');
+    showToast('💾 Respaldo guardado');
+  });
+
+  importBackupInput.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (!Array.isArray(data.chats)) throw new Error('Archivo inválido');
+
+        const existingIds = new Set(chatsState.chats.map((c) => c.id));
+        let added = 0;
+        for (const c of data.chats) {
+          if (c && c.id && !existingIds.has(c.id)) {
+            chatsState.chats.push(c);
+            added++;
+          }
+        }
+        if (Array.isArray(data.personas)) {
+          const pIds = new Set(getPersonasList().map((p) => p.id));
+          for (const p of data.personas) {
+            if (p && p.id && !pIds.has(p.id)) settings.personas.push(p);
+          }
+          saveSettingsToStorage();
+        }
+        localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(chatsState.chats));
+        renderChatsList();
+        showToast(`📥 Respaldo cargado (+${added} chats nuevos)`);
+      } catch {
+        showToast('No se pudo leer ese archivo de respaldo.', true);
+      }
+    };
+    reader.readAsText(file);
+    importBackupInput.value = '';
+  });
+
+  // Close open per-message bars when tapping empty chat space
+  messagesContainer.addEventListener('click', () => {
+    messagesContainer.querySelectorAll('.msg-actions-bar.open').forEach((b) => b.classList.remove('open'));
   });
 
   // ================= AUTH / LOCK SCREEN =================

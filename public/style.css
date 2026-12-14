@@ -60,6 +60,13 @@ html[data-fontsize="small"] { --chat-font-size: 0.87rem; }
 html[data-fontsize="normal"] { --chat-font-size: 0.95rem; }
 html[data-fontsize="large"] { --chat-font-size: 1.05rem; }
 
+/* Optional bubble colors */
+html[data-bcolor="crimson"] { --user-bubble-a: #cf2d48; --user-bubble-b: #9e1c36; }
+html[data-bcolor="rose"]    { --user-bubble-a: #e04879; --user-bubble-b: #b5305c; }
+html[data-bcolor="purple"]  { --user-bubble-a: #8838cc; --user-bubble-b: #63209e; }
+html[data-bcolor="ocean"]   { --user-bubble-a: #2d6cdf; --user-bubble-b: #1b4ca8; }
+html[data-bcolor="forest"]  { --user-bubble-a: #1c8c5e; --user-bubble-b: #116241; }
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -611,6 +618,7 @@ html, body {
 
 /* Messages Stream */
 .messages-container {
+  position: relative;
   flex: 1;
   overflow-y: auto;
   padding: 16px 18px 10px;
@@ -619,6 +627,140 @@ html, body {
   gap: 6px;
   scroll-behavior: smooth;
   overscroll-behavior: contain;
+  background-color: transparent;
+  background-size: cover;
+  background-position: center;
+}
+
+.chat-panel.has-wallpaper .messages-container {
+  background-image: linear-gradient(
+    rgba(10, 7, 15, var(--wall-dim, 0.72)),
+    rgba(10, 7, 15, var(--wall-dim, 0.72))
+  ), var(--chat-wallpaper);
+}
+
+.msg-row.pinned-msg .msg-bubble {
+  border-color: rgba(255, 209, 102, 0.65) !important;
+  box-shadow: 0 0 16px rgba(255, 209, 102, 0.14);
+}
+
+.pin-badge {
+  font-size: 0.68rem;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(255, 209, 102, 0.18);
+  color: var(--gold-soft);
+}
+
+.swipe-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+}
+
+.swipe-btn {
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-main);
+  border-radius: 7px;
+  padding: 1px 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.swipe-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.swipe-counter {
+  font-size: 0.68rem;
+  color: var(--gold-soft);
+  font-weight: 600;
+  min-width: 24px;
+  text-align: center;
+}
+
+.dtab-pane { display: none; flex-direction: column; gap: 14px; }
+.dtab-pane.active { display: flex; }
+
+.clean-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: #0e0a14;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.86rem;
+  outline: none;
+}
+.clean-input:focus { border-color: var(--gold); }
+
+.bubble-color-row {
+  display: flex;
+  gap: 10px;
+  padding: 4px 0;
+}
+.color-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.color-dot.active {
+  border-color: #fff;
+  transform: scale(1.14);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.45);
+}
+
+.file-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.personas-list, .pinned-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.persona-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+}
+.persona-card.active {
+  background: color-mix(in srgb, var(--accent-primary) 18%, transparent);
+  border-color: var(--accent-soft);
+}
+.persona-info { min-width: 0; flex: 1; }
+.persona-name { font-size: 0.86rem; font-weight: 600; color: var(--text-main); }
+.persona-desc { font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.persona-actions { display: flex; gap: 5px; flex-shrink: 0; }
+
+.pinned-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: rgba(255, 209, 102, 0.08);
+  border: 1px solid rgba(255, 209, 102, 0.25);
+  color: var(--text-main);
+  font-size: 0.78rem;
 }
 .messages-container::-webkit-scrollbar { width: 6px; }
 .messages-container::-webkit-scrollbar-thumb {
