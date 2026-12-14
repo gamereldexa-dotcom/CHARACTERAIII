@@ -892,7 +892,163 @@
     }
   }
 
-  // ================= MESSAGES RENDERING =================
+  // ================= MESSAGES RENDERING & ACTIONS =================
+  function syncEmotionFromHistory() {
+    const char = getActiveChar();
+    const lastAssistant = [...history].reverse().find((m) => m.role === 'assistant');
+    setEmotion(lastAssistant?.emotion || char.defaultEmotion || 'neutral');
+  }
+
+  function refreshQuickRetryButtons() {
+    messagesContainer.querySelectorAll('.msg-retry-quick').forEach((el) => el.remove());
+    if (history.length === 0) return;
+
+    const lastMsg = history[history.length - 1];
+    if (lastMsg.role !== 'assistant') return;
+
+    const row = messagesContainer.querySelector(`.msg-row[data-msg-id="${lastMsg.id}"]`);
+    const meta = row && row.querySelector('.msg-meta');
+    if (!meta) return;
+
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'msg-meta-btn msg-retry-quick';
+    retryBtn.title = 'Reintentar / regenerar respuesta';
+    retryBtn.textContent = '🔄 Reintentar';
+    retryBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      retryFromMessage(lastMsg.id);
+    });
+    meta.insertBefore(retryBtn, meta.lastElementChild);
+  }
+
+  function deleteSingleMessage(msgId) {
+    const idx = history.findIndex((m) => m.id === msgId);
+    if (idx === -1) return;
+    cancelOngoingActivity();
+    history.splice(idx, 1);
+    bond.summarizedUpTo = Math.min(bond.summarizedUpTo, history.length);
+    saveBond();
+    saveHistory();
+    renderAllMessages();
+    syncEmotionFromHistory();
+    showToast('🗑 Mensaje eliminado');
+  }
+
+  function rewindToMessage(msgId) {
+    const idx = history.findIndex((m) => m.id === msgId);
+    if (idx === -1) return;
+    const removedCount = history.length - 1 - idx;
+    if (removedCount <= 0) {
+      showToast('Ya estás en el último mensaje.');
+      return;
+    }
+    if (!confirm(`¿Revertir el chat hasta aquí? Se borrarán ${removedCount} mensaje(s) posteriores.`)) return;
+    cancelOngoingActivity();
+    history.splice(idx + 1);
+    bond.summarizedUpTo = Math.min(bond.summarizedUpTo, history.length);
+    saveBond();
+    saveHistory();
+    renderAllMessages();
+    syncEmotionFromHistory();
+    showToast('⏪ Conversación revertida');
+  }
+
+  function retryFromMessage(msgId) {
+    const idx = history.findIndex((m) => m.id === msgId);
+    if (idx === -1) return;
+    cancelOngoingActivity();
+
+    const target = history[idx];
+    if (target.role === 'assistant') {
+      // Remove the entire contiguous assistant burst starting from the start of this reply turn
+      let burstStart = idx;
+      while (burstStart > 0 && history[burstStart - 1].role === 'assistant') {
+        burstStart--;
+      }
+      history.splice(burstStart);
+    } else {
+      // User message: remove everything after it and regenerate reply
+      history.splice(idx + 1);
+    }
+
+    bond.summarizedUpTo = Math.min(bond.summarizedUpTo, history.length);
+    saveBond();
+    saveHistory();
+    renderAllMessages();
+    syncEmotionFromHistory();
+    ensureAudioCtx();
+    requestCharacterTurn({ isProactive: history.length === 0 });
+  }
+
+  function startInlineEdit(msgId, bubble, textNode) {
+    const idx = history.findIndex((m) => m.id === msgId);
+    if (idx === -1) return;
+    const msg = history[idx];
+    if (bubble.querySelector('.msg-edit-box')) return;
+
+    const actionsBar = bubble.parentElement?.querySelector('.msg-actions-bar');
+    if (actionsBar) actionsBar.classList.remove('open');
+
+    const editBox = document.createElement('div');
+    editBox.className = 'msg-edit-box';
+
+    const ta = document.createElement('textarea');
+    ta.className = 'msg-edit-textarea';
+    ta.value = msg.text;
+    editBox.appendChild(ta);
+
+    const btnRow = document.createElement('div');
+    btnRow.className = 'msg-edit-actions';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'msg-edit-cancel';
+    cancelBtn.textContent = 'Cancelar';
+    cancelBtn.addEventListener('click', () => {
+      editBox.remove();
+      textNode.style.display = '';
+    });
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'msg-edit-save';
+    saveBtn.textContent = 'Guardar';
+    saveBtn.addEventListener('click', () => {
+      const updated = ta.value.trim();
+      if (!updated) return;
+      msg.text = updated;
+      saveHistory();
+      renderRichText(textNode, updated);
+      editBox.remove();
+      textNode.style.display = '';
+      showToast('✏️ Mensaje editado');
+    });
+
+    btnRow.appendChild(cancelBtn);
+    btnRow.appendChild(saveBtn);
+
+    if (msg.role === 'user') {
+      const resendBtn = document.createElement('button');
+      resendBtn.type = 'button';
+      resendBtn.className = 'msg-edit-resend';
+      resendBtn.textContent = 'Guardar y reintentar';
+      resendBtn.addEventListener('click', () => {
+        const updated = ta.value.trim();
+        if (!updated) return;
+        msg.text = updated;
+        saveHistory();
+        retryFromMessage(msg.id);
+      });
+      btnRow.appendChild(resendBtn);
+    }
+
+    editBox.appendChild(btnRow);
+    textNode.style.display = 'none';
+    bubble.insertBefore(editBox, textNode);
+    ta.focus();
+  }
+
   function renderAllMessages() {
     messagesContainer.innerHTML = '';
     let prevRole = null;
@@ -900,12 +1056,14 @@
       appendMessageElement(msg, msg.role !== prevRole);
       prevRole = msg.role;
     }
+    refreshQuickRetryButtons();
     scrollToBottom();
   }
 
   function appendMessageElement(msg, isNewGroup, emptyTextInitially = false) {
     const row = document.createElement('div');
     row.className = `msg-row ${msg.role}${isNewGroup ? ' new-group' : ''}`;
+    row.dataset.msgId = msg.id;
     if (msg.emotion) row.dataset.emotion = msg.emotion;
 
     if (msg.role === 'assistant') {
@@ -917,6 +1075,9 @@
       avatar.className = `msg-avatar${isNewGroup ? '' : ' spacer'}`;
       row.appendChild(avatar);
     }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-wrap';
 
     const bubble = document.createElement('div');
     bubble.className = 'msg-bubble';
@@ -949,8 +1110,58 @@
       }
     }
 
+    const moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'msg-meta-btn';
+    moreBtn.title = 'Editar, revertir, reintentar o borrar';
+    moreBtn.textContent = '⋯';
+    meta.appendChild(moreBtn);
+
     bubble.appendChild(meta);
-    row.appendChild(bubble);
+    wrap.appendChild(bubble);
+
+    // Collapsible per-message actions bar
+    const actionsBar = document.createElement('div');
+    actionsBar.className = 'msg-actions-bar';
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'msg-act-btn';
+    editBtn.textContent = '✏️ Editar';
+    editBtn.addEventListener('click', () => startInlineEdit(msg.id, bubble, textNode));
+
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.className = 'msg-act-btn';
+    retryBtn.textContent = '🔄 Reintentar';
+    retryBtn.addEventListener('click', () => retryFromMessage(msg.id));
+
+    const rewindBtn = document.createElement('button');
+    rewindBtn.type = 'button';
+    rewindBtn.className = 'msg-act-btn';
+    rewindBtn.textContent = '⏪ Revertir aquí';
+    rewindBtn.addEventListener('click', () => rewindToMessage(msg.id));
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'msg-act-btn danger';
+    delBtn.textContent = '🗑 Borrar';
+    delBtn.addEventListener('click', () => deleteSingleMessage(msg.id));
+
+    actionsBar.appendChild(editBtn);
+    actionsBar.appendChild(retryBtn);
+    actionsBar.appendChild(rewindBtn);
+    actionsBar.appendChild(delBtn);
+
+    moreBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !actionsBar.classList.contains('open');
+      messagesContainer.querySelectorAll('.msg-actions-bar.open').forEach((b) => b.classList.remove('open'));
+      if (willOpen) actionsBar.classList.add('open');
+    });
+
+    wrap.appendChild(actionsBar);
+    row.appendChild(wrap);
     messagesContainer.appendChild(row);
     return { row, textNode };
   }
@@ -969,6 +1180,7 @@
     history.push(msg);
     saveHistory();
     const els = appendMessageElement(msg, isNewGroup, emptyTextInitially);
+    refreshQuickRetryButtons();
     scrollToBottom();
     return { msg, ...els };
   }
